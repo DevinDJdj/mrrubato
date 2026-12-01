@@ -120,6 +120,7 @@ def get_links(cacheno=-1, text_offset=0):
     """Get link offset from the cached page based on text offset."""
     global current_cache
     ret = []
+    links = []
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
     linkno = 0
@@ -132,8 +133,10 @@ def get_links(cacheno=-1, text_offset=0):
     else:
         logging.warning(f'Cache number {cacheno} out of range')
 
-    for i in range(min(linkno-10, 0), linkno):
-        ret.append(links[i])
+#    for i in range(min(linkno-10, 0), linkno):
+#        ret.append(links[i])
+    #just pass entire list to selector..
+    ret = links[:]
     return ret
 
 #text_offset is how far into the text we are.  link_offset is which link to click relative to that we want to click.
@@ -176,6 +179,22 @@ def is_internal_link(linkno, cacheno=-1):
         return True
     else:
         return False
+
+
+def open_link(link=''):
+    a = read_page(link) #need to get content for this link and read it. 
+    #this should open up the page, then we can read aloud if we want..
+    if (isinstance(a, tuple)):
+      from extensions.trey.trey import pause_reader, resume_reader, stop_audio, speak
+      pause_reader()
+      body_text, link_data, page, cacheno = a
+      lang = detect_language(cacheno)
+      total_read = get_bookmark(page.url, cacheno)
+      alt_text = page_cache[cacheno]['alt_text']
+      q2, q3, stop_event = speak(body_text, link_data, alt_text, total_read, lang, cacheno) #add offset to skip until where we were.)
+      set_reader_queue(q2, q3, stop_event, cacheno)
+      resume_reader()
+
 
 def click_link(cacheno, text_offset, link_offset=0, open_new_tab=False):
 
@@ -436,9 +455,12 @@ def pnext(text, cacheno=-1, direction = 1):
         if (locator.count() == 0):
             boo = 1
         else:
-            locator.scroll_into_view_if_needed()
-            logger.info(f'Jumping to text: {ftext} at offset {positions[current_index]}')
-            print(f"Jumped to text: {ftext} at offset {positions[current_index]}")
+            try:
+                locator.scroll_into_view_if_needed()
+                logger.info(f'Jumping to text: {ftext} at offset {positions[current_index]}')
+                print(f"Jumped to text: {ftext} at offset {positions[current_index]}")
+            except Exception as e:
+                logger.error(f"Error scrolling to text: {e}")
         return positions[current_index]
     return -1
 
@@ -499,9 +521,13 @@ def find_last(link_offset=1, cacheno=-1, text_offset=-1):
             if linkno < len(links) and linkno >= 0:
                 link = links[linkno]
                 #jump to this link in page.  
-                page.locator("text='" + link['text'] + "'").scroll_into_view_if_needed()
-                logging.info(f'Jumping to link: {link['text']} {link['offset']} \n#{link['href']}')
-                return 0
+                try:
+                    page.locator("text='" + link['text'] + "'").scroll_into_view_if_needed()
+                    logging.info(f'Jumping to link: {link['text']} {link['offset']} \n#{link['href']}')
+                    return 0
+                except Exception as e:
+                    logging.error(f"Error scrolling to link: {e}")
+                    return -1
     return -1
 
 def go_back(num=1, cacheno=-1):
@@ -585,7 +611,7 @@ def open_browser():
 
 def save_screenshot(cacheno=-1, lang="video"):
     page = get_ppage(cacheno)
-    now = datetime.now()
+    now = datetime.datetime.now()
     folder = f'../transcripts/{lang}/' 
     fname = f'{now.strftime('%Y%m%d_%H%M%S')}.png'
     if (page is not None):
@@ -1035,7 +1061,7 @@ def console_handler(cacheno):
     def log_console_message(msg):
         page = get_ppage(cacheno, False)
         print(f"#{page.title()}\n{msg.type.ljust(7, ' ')}:\t{msg.text}")
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.f")[:-3]
+        timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.f")[:-3]
         log_line = f"[{timestamp}] [{msg.type.upper()}] {msg.text}\n"
         with open(f"./temp/{cacheno}/console.log", "a", encoding="utf-8") as f:
             f.write(log_line)
@@ -1165,12 +1191,15 @@ def update_page_offset(cacheno=-1, total_read=0):
                         if current_locator is not None:
                             current_locator['locator'].evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.05)'")
 
-                        locator.scroll_into_view_if_needed()
-                        box = locator.bounding_box()
-                        if (box and box['y'] < 200): #gone too far up..stay near center..
-                            page_cache[cacheno]['page'].evaluate("window.scrollBy(0, -200)")
-                        elif (box and box['y'] > 600 and box['height'] < 400): #gone too far down..stay near center..
-                            page_cache[cacheno]['page'].evaluate("window.scrollBy(0, 200)")
+                        try:
+                            locator.scroll_into_view_if_needed()
+                            box = locator.bounding_box()
+                            if (box and box['y'] < 200): #gone too far up..stay near center..
+                                page_cache[cacheno]['page'].evaluate("window.scrollBy(0, -200)")
+                            elif (box and box['y'] > 600 and box['height'] < 400): #gone too far down..stay near center..
+                                page_cache[cacheno]['page'].evaluate("window.scrollBy(0, 200)")
+                        except Exception as e:
+                            logging.error(f"Error scrolling locator into view: {e}")
                         page_cache[cacheno]['current_locator'] = {'inner_html': locator.inner_html(), 'text': locator.text_content(), 'locator': locator, 'total_read': total_read}
                         locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
                         page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)         
@@ -1193,9 +1222,12 @@ def update_page_offset(cacheno=-1, total_read=0):
     #                    logging.info(f'Locator text matches current locator text: {locator.text_content()}')
                 elif (locator.count() > 1):
                     logging.info(f'---{locator.first.text_content()[:50]}')
-                    locator.first.scroll_into_view_if_needed()
-                    locator.first.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
-                    page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                            
+                    try:
+                        locator.first.scroll_into_view_if_needed()
+                        locator.first.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
+                        page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                            
+                    except Exception as e:
+                        logging.error(f"Error scrolling first locator into view: {e}")
 
                 else: #assume we have moved some since last 
                     #cant highlight <pre> component, pretty rough https://archive.org/stream
@@ -1225,10 +1257,13 @@ def update_page_offset(cacheno=-1, total_read=0):
                         locator = page.get_by_role("link", name=link['text'])
                         if (locator.count() == 1):
 #                            locator.highlight()
-                            locator.scroll_into_view_if_needed()
-                            logging.info(f'---{locator.text_content()[:50]}')
-                            locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.3)'")
-                            page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                                    
+                            try:
+                                locator.scroll_into_view_if_needed()
+                                logging.info(f'---{locator.text_content()[:50]}')
+                                locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.3)'")
+                                page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                                    
+                            except Exception as e:
+                                logging.error(f"Error scrolling to link: {e}")
                         if (linkno > 0):
                             plink = links[linkno-1]
                             locator = page.get_by_role("link", name=plink['text'])
@@ -1375,7 +1410,7 @@ def get_alias_url(url):
     aliasurl = [x.strip() for x in url.split('|')]
     alias = aliasurl[0] if len(aliasurl) > 1 else ""
     url = aliasurl[-1]
-    return alias, url
+    return alias, url, loc
 
 def read_page(url, cacheno=-1):
     global current_cache
@@ -1387,9 +1422,10 @@ def read_page(url, cacheno=-1):
 #    if (cacheno < 0 or cacheno >= len(page_cache)):
 #        cacheno = current_cache
 #check for existing.  
+    loc = 0
     if (url !=''):
         #adding some info to get in same line.. not too elegant.
-        alias, url = get_alias_url(url)
+        alias, url, loc = get_alias_url(url)
         if (alias != ""):
             add_alias(url, alias)
         found_item = next((item for item in page_cache if item.get('url') == url), None)
@@ -1449,6 +1485,9 @@ def read_page(url, cacheno=-1):
         page_cache[cacheno]['current_offset'][page.url] = get_bookmark(page.url)
         logging.info(f"Got Bookmark {page_cache[cacheno]['current_offset'][page.url]}")
 
+    if (loc > 0):
+        page_cache[cacheno]['current_offset'][page.url] = loc
+        logging.info(f"Set page offset to {loc}")
 
     page_cache[cacheno]['page'].bring_to_front()
     logging.info(f'Cached page {cacheno} for URL: {url}')

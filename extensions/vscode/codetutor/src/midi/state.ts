@@ -18,6 +18,14 @@ export class state {
     static last_edited: number = 0;
 }
 
+export function setCurrentTranscript(transcript: string): void {
+    state.currenttranscript = transcript;
+}
+
+export function setCurrentLang(lang: string): void {
+    state.currentlang = lang;
+}
+
 export function getFunctions(): any[] {
     return state.currentfunctions;
 }

@@ -307,6 +307,13 @@ class MyWindow(QMainWindow):
 #                logger.info(f'Parsed QR word: {word} with keys: {keys}')
                 #process as needed.
                 #add to list of words to display..
+            if (cmd['type'] == '#'):
+                currentcmd = cmd['cmd']
+                vars = cmd['vars']
+                logger.info(f'Parsed QR link: {currentcmd} with vars: {vars}')
+                self.qr_out.append({'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})
+                #pass along link, but should already open via playwrighty.open_link
+#                self.executeQRCommand(currentcmd, vars, cmd['lang'])
 
         print(f'~~: {len(pwords)}')
 #        self.updateWords(pwords)
@@ -899,6 +906,9 @@ class MyWindow(QMainWindow):
                     keys = w[2].split(',')
                     ret.append({'type': type, 'lang': lang, 'index': idx, 'word': word, 'keys': keys, 'timestamp': time.time()})
 
+            if (len(type) > 0 and type[0] == '#'):
+                # handle comment or special command here
+                ret.append({'type': '#', 'lang': lang, 'cmd': line[1:], 'vars': vars, 'timestamp': time.time()})
         if (currentcmd != ""):
             #store last command if exists.
             ret.append({'type': type, 'lang': lang, 'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})                

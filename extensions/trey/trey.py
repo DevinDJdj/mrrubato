@@ -1071,17 +1071,16 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
         ttotal = total_read
 
 
+        COUNT_CHAR = 11
         time.sleep(1) #wait for initial TTS to start playing.
         if (sound_length <= 0 or len(l) <= 0):
-            sound_length = len(l)/11
-            sleep_time = (0.7/(play_speed*lang_multiplier))
-        else:
-            sleep_time = sound_length / (len(l))
+            sound_length = len(l)/COUNT_CHAR
+        sleep_time = sound_length / (len(l)+1)
         
 #        logger.info(f'Sleep time calculated per char: {sleep_time}')
         sound_start = time.time()
         #for now just use even spacing based on character count..
-        for i in range(0, len(l)+1, 11): #check every 12 characters
+        for i in range(0, len(l)+1, COUNT_CHAR): #check every 12 characters
             #not sure if we want to beep for skipped lines or not.  
             #maybe problematic.  
             linksspoken = 0
@@ -1128,7 +1127,7 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
                     
 
             #have to count total read here for record feedback..
-            ttotal += 11 #some time for generating tts..
+            ttotal += COUNT_CHAR #some time for generating tts..
             if (q2 is not None and ttotal > 0):
                 q2.put(ttotal) #communicate how much we have read.
             waited += 1
@@ -1500,6 +1499,7 @@ def on_activate_overlay():
 
 def restart_me():
     """Restart the application."""
+    global mywindow
     logger.info('Restarting application')
     #notify watchers..
     mywindow.transcriber.write_plain('_meta', '> Restart')

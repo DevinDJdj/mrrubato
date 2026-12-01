@@ -465,18 +465,7 @@ class book:
 
       link = links[index]
       logger.info(f'Reading link: {index} {link["&&"]}')
-      a = playwrighty.read_page(link['&&']) #need to get content for this link and read it. 
-      #this should open up the page, then we can read aloud if we want..
-      if (isinstance(a, tuple)):
-        from extensions.trey.trey import pause_reader, resume_reader, stop_audio
-        pause_reader()
-        body_text, link_data, page, cacheno = a
-        lang = playwrighty.detect_language(cacheno)
-        total_read = playwrighty.get_bookmark(page.url, cacheno)
-        alt_text = playwrighty.page_cache[cacheno]['alt_text']
-        q2, q3, stop_event = self.speak(body_text, link_data, alt_text, total_read, lang, cacheno) #add offset to skip until where we were.)
-        playwrighty.set_reader_queue(q2, q3, stop_event, cacheno)
-        resume_reader()
+      self.open_link(link['&&'])
 
     else:
       logger.error(f'Invalid link number: {linkno}')
@@ -484,7 +473,8 @@ class book:
     
     return 0
   
-
+  def open_link(self, link=''):
+    playwrighty.open_link(link)
 
   def _ask(self, sequence=[]):
     logger.info(f'> _Ask {sequence}')
@@ -965,7 +955,18 @@ class book:
   def qr_in(self, cmds):
     #handle incoming QR data for now just MPE aftertouch. 
     #used for internal comms as well.. should change queue for that..
-    return 0
+    for c in cmds:
+      if (c['type'] == '#'):
+        logger.info(f'Handling link command: {c}')
+        try:
+            playwrighty.open_link(c['cmd'])
+        except Exception as e:
+            logger.error(f"Error opening link: {e}")
+
+        #handled
+        return 0
+
+    return 1
 
 
 

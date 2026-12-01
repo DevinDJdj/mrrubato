@@ -1279,6 +1279,9 @@ class hotkeys:
         print(f'Switched to Tab {select_index}: {page.url}')
         self.speak(f'Switched to Tab {select_index}')#: {playwrighty.page_cache[select_index]["title"]}')
         #read page from current offset.  
+
+#        text, links, alt_text_data = playwrighty.get_page_details(playwrighty.get_ppage(playwrighty.current_cache))
+
         body_text, link_data, page, cacheno = playwrighty.read_page('', select_index)
         self.links = link_data
         #pause audio first..
@@ -2404,9 +2407,12 @@ class hotkeys:
     total_read = 0
     total_read = playwrighty.update_page_offset()
     links = playwrighty.get_links(-1, total_read)
+    logger.info(f'$$LINKS={len(links)}')
+    if (len(links) == 0):
+      logger.info(f'!!No links found\n$$SITE={playwrighty.get_ppage(playwrighty.current_cache).url}')
     #display links
     self.currentlinks = []
-    for i, link in enumerate(reversed(links)): #start from most recent..
+    for i, link in enumerate(links): #start from most recent..
       self.currentlinks.append(link["text"])
 
     for i, link in enumerate(links):
@@ -2428,8 +2434,10 @@ class hotkeys:
       linkno = playwrighty.get_link_number(-1, total_read, 0)
       cacheno = playwrighty.current_cache
       newlinks = playwrighty.page_cache[cacheno]['links']
+      #reverse order..
+      #reverse linkno..
       self.newlinks = newlinks
-      self.linkselector = selector(newlinks, linkno)
+      self.linkselector = selector(newlinks, linkno, reverse=False)
       vars = {}
       self.linkselector.get_vars(vars, 'text')
       self.set_qr(self.func, vars)
@@ -2440,13 +2448,20 @@ class hotkeys:
       logger.info(f'> Click Link_ {sequence}')
       print("> Click Link_")
 
-      select = self.mid - sequence[-1]
+      select = sequence[-1] - self.mid
       mylink = self.linkselector.preselect(select)
       vars = {}
+
+      if (mylink):
+        #this is causing issues with speech perhaps..
+        #have to check if we have something active already..
+        #self.speak(f'--{mylink["text"]}')
+        seq = self.config['languages'][self.name]["3"]["Click Link"][:]
+        synth.play_synth(seq, 12) #play synth up octave to indicate we are clicking..
+        vars['#'] = mylink['href']
+        vars['&&'] = mylink['text']
       self.linkselector.get_vars(vars, 'text')
       self.set_qr(self.func, vars)
-      synth.play_synth(self.config['languages'][self.name]["3"]["Click Link"], 12) #play synth up octave to indicate we are clicking..
-      self.speak(f'--{mylink["text"]}')
       """
         #find the current link from our reading.  
       testing = True
@@ -2482,7 +2497,7 @@ class hotkeys:
   
   def click_link(self, sequence=[]):
     if (len(sequence) < 1):
-      sequence = [53] #default to first link
+      sequence = [60] #default to first link
     logger.info(f'> Click Link {sequence}')
     print('> Click Link {sequence}')
 
@@ -2506,9 +2521,16 @@ class hotkeys:
 #      pause_reader() #pause first before clicking link.
 #      stop_audio() #stop audio to prevent overlap.  We will restart if we get a valid page back.
 #      time.sleep(0.3) #wait for pause to take effect.  Need better way to ensure this.
-      select = self.mid - sequence[-1]
+      select = sequence[-1] - self.mid
       mylink = self.linkselector.select(select)
+      logger.info(f'Selecting {mylink}')
+      #reverse the selector index..
+
+      links = playwrighty.page_cache[playwrighty.current_cache]['links']
+      logger.info(f'Current link: {self.linkselector.currentindex}')
+      logger.info(f'Links: {links}')
       a = playwrighty.click_link(-1, 0, self.linkselector.currentindex)
+#      a = playwrighty.read_page(mylink['href'], -1)
 
 #      a = playwrighty.click_link(-1, total_read, -(sequence[-1]-self.keybot))
       if (isinstance(a, tuple)):
@@ -2534,11 +2556,8 @@ class hotkeys:
         return 0
       else:
         print(f'Clicked link, no new page returned {a}')
-        link = None
-        idx = sequence[-1]-7-self.keybot
-        if (idx >= 0 and idx < len(self.links)):
-          link = self.links[idx]
-        q2, q3, stop_event = self.speak(f"Clicked link {idx} {link['text']} but nothing new to read.  Go back or restart search")
+        link = mylink
+        q2, q3, stop_event = self.speak(f"Clicked link {self.linkselector.currentindex} {mylink['text']} but nothing new to read.  Go back or restart search")
         return -1
 
   def go_back(self, sequence=[]):

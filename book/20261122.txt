@@ -432,4 +432,72 @@ Generation model and fix/verify or tool?
 Then have verification process, or fixing process..
 Possibly only use existing words in certain scenarios.  
 
+How often do we end up with i.e. valid syntax just with this?  
+
+
+**extensions/vscode/codetutor/src/midi/midi-in.ts
+--activate
+only called when vscode file explorer visible..
+not ideal..
+
+**extensions/vscode/codetutor/src/midi/tree.ts
+
+
+**extensions/vscode/codetutor/src/languages/base.ts
+--tab_
+Should actually have list of tabs now.  
+Try vscode retrieval..
+
+**extensions/vscode/codetutor/src/midi/state.ts
+use this for passing variables between extension and
+languages and mykeys
+
+See if we get tabs visible in trey..
+
+
+**languages/_meta.py
+add jump logic in selector..
+
+**extensions/trey/mywindow.py
+Need indicator for how long the list is.  
+Pass vars for length of list..
+
+**extensions/trey/server/server.py
+test opening link..
+May have difficulty because of thread change..
+
+**extensions/trey/trey.py
+--play_in_background
+--remove_temp_audio
+not removing audio, risks playing stale/previous audio if generation is taking too long.  
+Is this a feature?  
+
+**extensions/vscode/codetutor/src/tokenizer.tsx
+--tokenize
+Some issue with line separation..
+
+**extensions/vscode/codetutor/src/book.ts
+Treat all text one topic deep as own text..
+This allows for book/topic to contain all text relative to first topic link..
+
+
+**extensions/vscode/trey/trey.py
+@@Why is writing to book controlled by trey?  
+Switch to vscode
+
+
+**languages/hotkeys.py
+--click_link_
+need to reverse list..
+continue..
+Assume no ending in dcs when selecting..
+Still failing in some cases..
+When links are clean, appears to work.  
+some issue when we have bad links..
+
+
+
+**languages/video.py
+Need video jump functionality.  
+
 

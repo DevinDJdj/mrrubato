@@ -16,6 +16,8 @@ from datetime import datetime
 import subprocess
 
 from languages.helpers import transcriber
+import extensions.trey.playwrighty as playwrighty
+
 
 myhome = "c:/devinpiano"
 
@@ -98,18 +100,27 @@ async def update_state(request: Request):
             ):
                 #sample handle all GIT calls..
                 # handle the command here
-                logger.info(f"Handling command: {cmd}")
+                logger.info(f"S Handling command: {cmd}")
                 if (qrin_queue is not None):
                     qrin_queue.put('<<' + data['currentlang'] + '>>\n' + data['currenttranscript'])
+            elif (cmd['type'] == '#'):
+                # handle comment or special command here
+                logger.info(f"S Handling link: {cmd}")
+                try:
+                    if (qrin_queue is not None):
+                        qrin_queue.put('<<' + data['currentlang'] + '>>\n' + data['currenttranscript'])
+                except Exception as e:
+                    logger.error(f"Error opening link: {e}")
 
-        logger.info(f"Executing command: {data['currenttranscript']} {cmds}")
+
+        logger.info(f"S Executing command: {data['currenttranscript']} {cmds}")
         #reset transcript state after handling command..
         state['currentlang'] = '';
         state['currenttranscript'] = '';
     
 
     #dump data to qrin_queue
-    logger.info(f"State updated: {state}")
+    logger.info(f"S State updated: {state}")
     return JSONResponse(content=state)
 
 @app.get('/ping/')
