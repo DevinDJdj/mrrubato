@@ -164,7 +164,7 @@ def get_link_number(cacheno=-1, text_offset=0, link_offset=0):
 #        while (linkno < len(links)-1 and (links[linkno]['href'].startswith(url + "#") or links[linkno]['href'].startswith('#'))):
             #for now skip internal links.  
             #really want to jump to this text location..
-#            linkno += 1            
+#        linkno += 1            
         return linkno
     else:
         logging.warning(f'Cache number {cacheno} out of range')
@@ -220,6 +220,7 @@ def click_link(cacheno, text_offset, link_offset=0, open_new_tab=False):
         if (is_internal_link(linkno, cacheno)):
             #find href and return offset of this text..
             logger.info(f'Link {linkno} is an internal link, jumping to it in page')
+            logger.info(f'Internal URL: {links[linkno]["href"]}')
             id = links[linkno]['href'].split('#')[-1]
             internal_info = page.locator(f"#{id}")
             lines = page_info['body'].split('\n')
@@ -1034,6 +1035,7 @@ def get_page_details(page):
                 #print("Link with missing text or href")
                 link['offset'] = -1
         #sort by offset.  
+        link_data = [link for link in link_data if link.get('offset', -1) != -1]
         link_data.sort(key=lambda x: x.get('offset'))
         #print(link_data)
         logger.info(f'Got page details with {len(body_text)} characters and {len(link_data)} links')

@@ -1037,6 +1037,9 @@ class hotkeys:
           vars['ALIAS'] = alias
         extra += f'{url}:{total_read}\n{self.transcript}'
         vars['URL'] = url
+        vars[')'] = total_read
+        original = playwrighty.get_text(-1, total_read) #default to about 60 chars..
+        vars['&&'] = original
       vars['DURATION'] = duration
       vars['COMMENT'] = self.transcript
       vars['LAG'] = lag
@@ -2437,7 +2440,8 @@ class hotkeys:
       #reverse order..
       #reverse linkno..
       self.newlinks = newlinks
-      self.linkselector = selector(newlinks, linkno, reverse=False)
+      #linkno+1 to account for 1-based indexing in the selector
+      self.linkselector = selector(newlinks, linkno+1, reverse=False)
       vars = {}
       self.linkselector.get_vars(vars, 'text')
       self.set_qr(self.func, vars)

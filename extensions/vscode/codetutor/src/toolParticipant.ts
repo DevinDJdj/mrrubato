@@ -499,6 +499,9 @@ function getContextFromCommand(cmd: any): string {
     if (cmd.vars && cmd.vars[')']){
         context += ":" + cmd.vars[')'];
     }
+    if (cmd.vars && cmd.vars['&&']){
+        context += "\n-" + cmd.vars['&&'];
+    }
     return context;
 }
 export function startWatchingTranscriber(lang: string, transcriptFolder: string = "C:/devinpiano/transcripts/"){

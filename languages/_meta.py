@@ -83,15 +83,18 @@ class selector:
     else:
       logger.info(f'{self.currentindex} + {self.selected} in {self.array}')
       ret = self.array[self.currentindex + self.selected] if (self.array and len(self.array) > 0) else None
+    logger.info(f'Selected: {self.selected}, Current index: {self.currentindex}\n{ret}')
     self.currentindex += self.selected
 
     self.selected = 0
     return ret
 
   def get_visible(self):
-    last15 = self.array[max(0, self.currentindex+self.selected-11):min(self.currentindex+self.selected+13, len(self.array))]
     if (self.reverse):
+      last15 = self.array[max(0, self.currentindex+self.selected-11):min(self.currentindex+self.selected+13, len(self.array))]
       last15.reverse()
+    else:
+      last15 = self.array[max(0, self.currentindex+self.selected-12):min(self.currentindex+self.selected+12, len(self.array))]
     return last15
 
   def get_vars(self, vars, entry='**'):
@@ -559,14 +562,23 @@ class _meta:
   def tick(self, sequence=[]):
     logger.info(f"> Tick {sequence}")
 #    t = self.timewindow.tick(self.speed)
-    self.set_qr("Tick", {'TIME': self.timewindow.getTime(), 'SPEED': self.speed})
+    vars = {'TIME': self.timewindow.getTime(), 'SPEED': self.speed}
+    if (len(sequence) > 0):
+      vars['SEQ'] = sequence
+      vars['RUN'] = "True"
+
+    self.set_qr("Tick", vars)
     return 0
 
 
   def tock(self, sequence=[]):
     logger.info(f"> Tock {sequence}")
 #    t = self.timewindow.tick(-self.speed)
-    self.set_qr("Tock", {'TIME': self.timewindow.getTime(), 'SPEED': -self.speed})
+    vars = {'TIME': self.timewindow.getTime(), 'SPEED': -self.speed}
+    if (len(sequence) > 0):
+      vars['SEQ'] = sequence
+      vars['RUN'] = "True"
+    self.set_qr("Tock", vars)
     return 0
 
   def set_speed(self, sequence=[]):

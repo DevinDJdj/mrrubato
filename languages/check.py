@@ -113,6 +113,7 @@ class check:
       },
       "3": {
         "Select Filter": [57, 59, 60], 
+        "Word Filter": [57, 59, 61], #use mic
         "Help": [57,69,58], #show help for check commands
         "Comment": [57,61, 62], #record comment
         "Check Topic": [57,60,64], #open topic
@@ -136,6 +137,7 @@ class check:
       "Select Filter": "select_filter",
       "Unpause": "unpause",
       "Check Topic": "check_topic",
+      "Word Filter": "word_filter",
 
     }
     self.helpdict = {
@@ -147,6 +149,7 @@ class check:
       "Unfilter": {"help": "unfilter", "params": "None", "desc": f"Remove filter in {self.name}."},
       "Select Filter": {"help": "select_filter", "params": "None", "desc": f"Select filter in {self.name}."},
       "Check Topic": {"help": "check_topic", "params": "None", "desc": f"Open current topic in {self.name}."},
+      "Word Filter": {"help": "word_filter", "params": "None", "desc": f"Apply word filter in {self.name}."},
 
     }
 
@@ -423,6 +426,79 @@ class check:
     
 
 
+  def word_filter_(self, sequence=[]):
+    if (len(sequence) == 1):
+
+      logger.info(f'> Word Filter_ {sequence}')
+
+      print("> Word Filter_ called")
+      #get audio input for query.  
+      duration = sequence[0]-self.keybot #in seconds
+      duration *=3  #double duration for feedback
+      from extensions.trey.speech import listen_audio
+      self.now = datetime.now()
+      self.feedbacknowstr = self.now.strftime("%Y%m%d%H%M%S") #set nowstr for feedback.  
+
+      self.helpdict['Word Filter']['$$+'] = f"$DUR={duration}\n&Feedback\n"
+      at = listen_audio(duration, "filter.wav")
+      #at.join() #wait for it to finish.
+      #have to just use some keys until this is done.  
+      #need to return 1 to indicate we need more keys.
+      #but this is only called once.  
+
+      return 0 #handled, this function will not be called again with further parameters.
+    else:
+      #get real-time input
+      from extensions.trey.speech import transcribe_now
+      self.func = "Word Filter_"
+      self.transcript += transcribe_now() + "\n"
+      self.set_qr(self.func, {'transcript': self.transcript})
+      #update display.  
+    return 1
+
+
+  def word_filter(self, sequence=[]):
+    logger.info(f'> Word Filter {sequence}')
+    duration = sequence[0]-self.keybot if (len(sequence) > 0) else 5
+    duration *=3  #triple duration for feedback
+    print(f'> Word Filter for {duration} seconds')
+    from extensions.trey.speech import transcribe_audio, get_duration, transcribe_audio_whisper, transcript_info
+    timer = datetime.now()
+#    self.transcript = transcribe_audio("feedback.wav")
+    self.transcript = transcribe_audio_whisper("filter.wav") #try whisper for better accuracy.  This is slower but hopefully more accurate, especially for short feedback.
+
+
+    dur = get_duration("filter.wav") #actual dynamic duration..
+    if (dur == 0):
+      duration = (timer - self.now).total_seconds() if self.now is not None else duration
+    else:
+      duration = dur
+
+    lag = (datetime.now() - timer).total_seconds()
+    lag = int(lag)
+    print(f'Transcription completed in {lag} seconds: {self.transcript}')
+    #get current line and previous line in case we are on a partial..
+    #then find the most likely location from text.  
+    #if we are reading a page, get current line of that page..
+
+    if (len(self.transcript) > 0):
+      self.transcripthistory.append(self.transcript)
+      try:
+        vars = {}
+        vars['DURATION'] = duration
+        vars['TRANSCRIPT'] = self.transcript
+        vars['LANG'] = transcript_info['language'] if transcript_info is not None and 'language' in transcript_info else "unknown"
+        fname = '../transcripts/' + self.name + '/' + self.feedbacknowstr + '.wav'
+        vars['FILE'] = fname
+        shutil.copy('filter.wav', fname) #keep a copy for training..
+        self.transcriber.write(self.name, "Word Filter", vars)  
+        self.set_qr("Word Filter", vars) #update QR with feedback data for debugging and record keeping.
+
+      except Exception as e:
+        print(f'Error writing feedback file: {e}')
+    return 0
+
+
   def help(self, sequence=[]):
     """Show all commands."""
     logger.info(f'> Help {sequence}')
@@ -518,10 +594,10 @@ class check:
         words = self.mykeys.get_words_(sequence) #update or filter words as needed
         for i, w in enumerate(words):      
           #just display keys to hold for quick sequence..
-          langna = w["langna"]
+          lang = w["lang"]
           
           vars[f'{i}'] = w['word']
-        vars['lang'] = langna
+          vars['lang'] = lang
         self.set_qr("Filter_", vars )
     return 1
 
@@ -530,7 +606,7 @@ class check:
     logger.info(f'> Filter {sequence}')
     if (len(sequence) > 0):
       #apply filter in trey.  
-      langna = ""
+      lang = ""
       if (self.mykeys is not None):
         info = ""
 
@@ -538,12 +614,11 @@ class check:
         vars = {'_': 'check', 'SEQ': sequence}
         for i, w in enumerate(words):      
           #just display keys to hold for quick sequence..
-          langna = w["langna"]
+          lang = w["lang"]
           info += f"~~ {w} \n"
           vars[f'{i}'] = w['word']
+          vars['lang'] = lang
 
-
-        vars['lang'] = langna
         logger.info(f'~~{info}')
       #self.transcriber.filter_words(langna, words)
       self.set_qr("Filter", vars)
@@ -569,11 +644,11 @@ class check:
         vars = {'_': 'check', 'SEQ': sequence}
         for i, w in enumerate(words):      
           #just display keys to hold for quick sequence..
-          langna = w["langna"]
+          lang = w["lang"]
           info += f"~~ {w} \n"
           vars[f'{i}'] = w
 
-        vars['lang'] = langna
+        vars['lang'] = lang
         logger.info(f'~~{info}')
       self.set_qr("Unfilter", vars)
 

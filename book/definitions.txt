@@ -44,7 +44,7 @@ $$ E=mc^2 $$
 
 !! Log output or error
 
-- sub task
+- sub task or microcontext string
 
 -- NOTE
 

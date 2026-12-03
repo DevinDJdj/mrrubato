@@ -495,9 +495,68 @@ Still failing in some cases..
 When links are clean, appears to work.  
 some issue when we have bad links..
 
+maybe..
+**languages/_meta.py
+--get_visible
+adjust reverse handling..
+
 
 
 **languages/video.py
 Need video jump functionality.  
 
+
+**extensions/trey/trey.py
+logging 2000 startup lines.  
+I think maybe too much?  
+Use DEBUG for some things..
+
+**languages/hotkeys.py
+--comment
+Add microcontext along with URL:L#
+use - for microcontext annotation.
+
+test..
+
+**PREV
+> Screen Toggle
+> Select Book
+> Read Screen
+
+> Time Zoom
+[48,50,53] [54]
+> Filter
+[57,58] [49,56] 
+Need filter for records..
+
+> Tune In
+[48,55,56]
+
+Need visual indication of how many filtered vs not filtered..
+
+**languages/check.py
+--word_filter
+Need filter for semantic similarity..
+Separate function..
+
+Nice, filter gets rid of the unusable commands..
+Multi-filter appears to work ok..
+[57,58] [49,56] 
+[57,58] [53] 
+
+Not perfect..
+But seems to work.
+
+;> RECORD
+Need some sort of annotation here..
+Add transcript record.  
+
+;> summary
+Need some sort of function to display 
+
+
+**extensions/trey/mywindow.py
+--Tick
+Default dont play..
+play with any key Tick/Tock..
 

@@ -150,7 +150,8 @@ class video:
       "4": {
         "Screenshot Feedback": [49,53,55,53], #screenshot with feedback
         #old style recording commands..
-        "Start Record": [49,56,57,56], #start record old style > ./record.py
+        #use RECORD for filtering..
+        "RECORD": [49,56,57,56], #start record old style > ./record.py
         "Set Composer": [49,56,52,56], #set composer for recording find in DB
         "Select Composer": [49,56,53,56], #select composer for recording find in DB go through sequential..        
         "Set Song": [49,56,54,56], #select song for recording find in DB
@@ -186,7 +187,7 @@ class video:
       "Screenshot Feedback": "screenshot_feedback",
       "Screenshot Feedback_": "screenshot_feedback_",
 
-      "Start Record": "start_record",
+      "RECORD": "start_record",
       "Set Composer": "set_composer",
       "Select Composer": "select_composer",
       "Set Song": "set_song",
@@ -260,7 +261,7 @@ class video:
 "$$": "$bbox4 (X1, X2, Y1, Y2)",
 "&&": "Take screenshot of video and read what is in selected area."},
 
-      "Start Record": {
+      "RECORD": {
 "> ": "start record",
 "$$": "",
 "&&": "Start video recording."},
@@ -503,8 +504,8 @@ class video:
 
   def start_record(self, sequence=[]):
     """Start Record."""
-    logger.info(f'> Start Record {sequence}')
-    self.set_qr("Start Record", {'type': 'video'})
+    logger.info(f'> RECORD {sequence}')
+    self.set_qr("RECORD", {'type': 'video'})
     return 0
     
   def next(self, sequence=[]):

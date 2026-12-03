@@ -633,9 +633,11 @@ class MyWindow(QMainWindow):
                 print(f"<<{lang}>>\n$$SPEED=" + str(speed))
             case "Tick":
                 speed = self.get_setting('SPEED', 1.0, lang)
+                run = vars.get('RUN', 'False')
                 print('Tick with speed: ' + str(speed))
-                #jump forward by tick amount.  
-                self.play_tmap(int(speed)) #play next item in tmap
+                if (run == 'True'):
+                    #jump forward by tick amount.  
+                    self.play_tmap(int(speed)) #play next item in tmap
 
             case "Tockz":
                 type = vars.get('type', '_meta')
@@ -659,12 +661,15 @@ class MyWindow(QMainWindow):
 
             case "Tock":
                 type = vars.get('type', 'video')
+                run = vars.get('RUN', 'False')
                 speed = self.get_setting('SPEED', 1.0, lang)
                 #jump backward by tick amount.
-                if (type == 'video'):
-                    self.play_tmap(int(-speed)) #play previous item in tmap
-                elif (type == '_meta'):
-                    self.play_tmap(int(-speed)) #play previous item in tmap
+                if (run == 'True'):
+                    if (type == 'video'):
+                        self.play_tmap(int(-speed)) #play previous item in tmap
+                    elif (type == '_meta'):
+                        self.play_tmap(int(-speed)) #play previous item in tmap
+                    
 
             case "Select Book":
                 book = vars.get('book', 'None')
@@ -1978,8 +1983,8 @@ class MyWindow(QMainWindow):
         if (self.currentsound is not None and self.currentsound.is_alive()):
             self.currentsound.stop() #stop current sound, may need to adjust for different playback needs.
 
-    def play_tmap(self, no=0):
-        logger.info(f'Playing next item in time map: {self.tmapindex} + {no}')
+    def play_tmap(self, no=0, run='True'):
+        logger.info(f'Playing next item in time map: {self.tmapindex} + {no} run={run}')
         #find next item in tmap based on current time, and play it.  
         #for now just log it, can add actual playback logic later.
         if (len(self.tmap) == 0):
@@ -2000,10 +2005,15 @@ class MyWindow(QMainWindow):
             t = self.tmap[self.tmapindex]
             print(t)
             if (t.get('timestamp', None) is not None):
+                #should be every item/time..
                 timestamp = t["timestamp"]
                 logger.info(f'Playing item with timestamp: {timestamp} {self.tmapindex}')
                 self.set_time(timestamp) #jump to time of item, can adjust as needed.
-                self.show_tmap(timestamp) #update time map display to show current item, can adjust as needed.
+                #set_time calls show_tmap
+#                self.show_tmap(timestamp) #update time map display to show current item, can adjust as needed.
+                if (run != 'True'):
+                    #just update location in tmap without playing..
+                    return
             try:
                 if (t["vars"].get('fname', None) is not None):
                     logger.info(f'Playing file: {t["vars"]["fname"]}')
@@ -2125,6 +2135,10 @@ class MyWindow(QMainWindow):
 
                     #really want a specific key here..
                     mytime = sorted_tmap[i]['$$'].get('TIME', "_")
+                    if (mytime.isdigit() and int(mytime) > 100000000):
+                        #assume mytime is a Unix timestamp in seconds
+                        mytime = datetime.format("YYYYMMDD_HHMMSS", datetime.from_timestampint(int(mytime)))
+
                     ctxtkey = sorted_tmap[i]['$$']['URL'] if (sorted_tmap[i]['$$'].get('URL', None) is not None) else "_"
                     if (ctxtkey == "_"):
                         ctxtkey = mytime #use text as fallback if no URL, can adjust as needed.
@@ -2302,7 +2316,7 @@ class MyWindow(QMainWindow):
 
 
         
-    def read(self, langs=None, start_time=None, end_time=None):
+    def read(self, langs=None, start_time=None, end_time=None, stats={'total': 0, 'filtered': 0}):
         if (langs is None):
             langs = self.langs
         combined = []
@@ -2311,8 +2325,11 @@ class MyWindow(QMainWindow):
             if (self.transcriber.allcmds.get(lang) and 'filter' in self.transcriber.allcmds[lang] and len(self.transcriber.allcmds[lang]['filter']) > 0):
                 filter_active = True
         for lang in langs:
+            total = 0
+            filtered = 0
             data = self.transcriber.read(lang, start_time, end_time)
             logger.info(f'Reading data for {lang} from {start_time} to {end_time}: {len(data)} entries')
+            total += len(data)
             logger.info(f'Filter active: {filter_active}')
             #combine all data into single array sorted by timestamp
             if (not filter_active):
@@ -2322,11 +2339,19 @@ class MyWindow(QMainWindow):
                     logger.info(f'Applying filter for {lang}: {self.transcriber.allcmds[lang]["filter"]}')
                     words = self.transcriber.allcmds[lang]["filter"]
                     data = [cmd for cmd in data if cmd['&&'] in words]
+                    filtered += len(data)
                     combined.extend(data)
 
         if (len(combined) == 0):
             return combined
         combined.sort(key=lambda x: x['timestamp'])
+        logger.info(f'Total entries: {total}, Filtered entries: {filtered}')
+        stats['total'] = total
+        stats['filtered'] = filtered
+        #use this data for user and visualize..
+        #generate background IMG for the filtered entries. Filtered/Total
+        
+
         return combined
     
             
