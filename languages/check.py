@@ -542,13 +542,13 @@ class check:
         words = self.mykeys.get_words_(sequence) #update or filter words as needed
         for i, w in enumerate(words):      
           #just display keys to hold for quick sequence..
-          langna = w["langna"]
+          langna = w["lang"]
 
 #        self.set_qr("Select Filter_", {'_': 'check', 'SEQ': sequence, 'words': words, 'lang': langna})
         dcs = get_double_clicks(sequence)
         if (_OK in dcs): #filter complete.. This may be too inefficient for long time spans.. not sure..
           words = self.mykeys.get_words_(sequence[:-2])
-          langna = words[0]["langna"] if words else ""
+          langna = words[0]["lang"] if words else ""
           words = [w['word'] for w in words] #get up to _OK
           if langna and words:
             self.transcriber.filter_words(langna, words)

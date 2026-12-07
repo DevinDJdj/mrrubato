@@ -139,8 +139,9 @@ class hotkeys:
     else:
       logger.info(f'!! <{self.__class__.__name__}> No Data')
       print(f'!! <{self.__class__.__name__}> No Data')  
-    playwrighty.load(self.qapp)
-    chromaz.init_chromaz() #persist=True?  
+    playwrighty.load(self.qapp, transcriber=self.transcriber)
+    #move to playwrighty.load() where the browser context is initialized
+    #chromaz.init_chromaz() #persist=True?  
     return 0
 
 
@@ -1584,24 +1585,133 @@ class hotkeys:
   def context_add(self, sequence=[]):
     logger.info(f'> Context Add {sequence}')
     # Implement the logic for adding context here
+    cacheno = -1
+    if (len(sequence) > 0):
+      cacheno = sequence[0]-self.keybot-1
+    if (cacheno >= 0 and cacheno < len(playwrighty.page_cache)):
+      cacheno = playwrighty.current_cache
+
+    chromaz.add_data(self.transcriber.current_topic, playwrighty.page_cache[cacheno]['body'], playwrighty.page_cache[cacheno]['page'].url)
+
     return 0
   def context_remove(self, sequence=[]):
     logger.info(f'> Context Remove {sequence}')
     # Implement the logic for removing context here
+    cacheno = -1
+    if (len(sequence) > 0):
+      cacheno = self.mid - sequence[-1]
+    if (cacheno >= 0 and cacheno < len(playwrighty.page_cache)):
+      cacheno = playwrighty.current_cache
+
+    chromaz.remove_data(self.transcriber.current_topic, playwrighty.page_cache[cacheno]['body'], playwrighty.page_cache[cacheno]['page'].url)
     return 0
 
+
+  def context_query_(self, sequence=[]):
+    logger.info(f'> Context Query_ {sequence}')
+    self.func = "Context Query_"
+    if (len(sequence) == 1):
+      #get audio input for query.  
+      duration = sequence[0]-self.keybot #in seconds
+      duration *=3  #double duration for feedback
+      from extensions.trey.speech import listen_audio
+      self.now = datetime.now()
+      self.feedbacknowstr = self.now.strftime("%Y%m%d%H%M%S") #set nowstr for feedback.  
+
+      self.helpdict['Context Query']['$$+'] = f"$DUR={duration}\n&Feedback\n"
+      at = listen_audio(duration, "conquery.wav")
+
+      # Implement the logic for querying context here
+      # Show topic selector..
+      # Query this topic.  Or default last N topics..
+      # Pass to codetutor
+      #only allow a few for now..
+      # no selector for now, not sure > 12 is useful.  
+    else:
+      #get real-time input
+      from extensions.trey.speech import transcribe_now
+      self.transcript += transcribe_now() + "\n"
+      #update display.  
+    vars = {'&&': self.transcript}
+    idx = 12
+    
+    for i in range(min(idx, len(self.transcriber.topichistory))):
+      vars[f'{12-i}'] = self.transcriber.topichistory[i]
+      if (i == sequence[-1] - self.mid-12):
+        vars['**'] = self.transcriber.topichistory[i]
+    for i in range(min(idx, len(self.transcriber.bookhistory))):
+      vars[f'{12+i}'] = self.transcriber.bookhistory[i]
+      if (i == sequence[-1] - self.mid-12):
+        vars['**'] = self.transcriber.bookhistory[i]
+
+    vars[':'] = sequence[-1] - self.mid-12
+    self.set_qr(self.func, vars)
+
+    
+
+
+    return 1
+  
   def context_query(self, sequence=[]):
     logger.info(f'> Context Query {sequence}')
     # Implement the logic for querying context here
+    # send resulting query also to codetutor..
+    bookidx = -1
+    topicidx = -1
+    topic = ""
+    book = ""
+    if (len(sequence) > 0):
+      if (sequence[-1] <= self.mid):
+        topicidx = self.mid - sequence[-1]
+      if (sequence[-1] >= self.mid):
+        bookidx = sequence[-1]-self.mid
+    else:
+      topic = self.transcriber.current_topic
+      book = self.transcriber.current_book
+    if (topicidx >= 0 and topicidx < len(self.transcriber.topichistory)):
+      topic = self.transcriber.topichistory[topicidx]
+    if (bookidx >= 0 and bookidx < len(self.transcriber.bookhistory)):
+      book = self.transcriber.bookhistory[bookidx]
+
+
+    from extensions.trey.speech import transcribe_audio, get_duration, transcribe_audio_whisper, transcript_info
+    timer = datetime.now()
+#    self.transcript = transcribe_audio("feedback.wav")
+    self.transcript = transcribe_audio_whisper("conquery.wav") #try whisper for better accuracy.  This is slower but hopefully more accurate, especially for short feedback.
+
+    query = self.transcript
+    vars = {'&&': self.transcript}
+    vars['**'] = topic
+    vars['***'] = book
+    if (topic != ""):
+      res = chromaz.search_data(topic, query)
+      for i, r in enumerate(res):
+        vars[f'{i}'] = r['metadata']['#'] + ":" + r['metadata'][':']
+        vars[f'&{i}'] = r['document']
+    if (book != ""):
+      res = chromaz.search_data(book, query)
+      for i, r in enumerate(res):
+        vars[f'{i}'] = r['metadata']['#'] + ":" + r['metadata'][':']
+        vars[f'&{i}'] = r['document']
+    # display results..
+    #left side context..
+    self.set_qr('Context Query', vars)
+    # Selectable as read.  Open URL if selected.  
+
+    
     return 0
 
   def context_select(self, sequence=[]):
     logger.info(f'> Context Select {sequence}')
     # Implement the logic for selecting context here
+    # open link related to selected text.  
+    # highlight as selected in Trey
+
     return 0
   def context_show(self, sequence=[]):
     logger.info(f'> Context Show {sequence}')
     # Implement the logic for showing context here
+    # summarize?
     return 0
   
   def search_web(self, sequence=[]):

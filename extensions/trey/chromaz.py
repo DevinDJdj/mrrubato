@@ -1,3 +1,6 @@
+from datetime import datetime
+import random
+
 import chromadb
 import logging
 import sys
@@ -12,15 +15,27 @@ import extensions.trey.playwrighty as playwrighty
 import requests
 from bs4 import BeautifulSoup
 
+random_decay = 0.99
 client = None
 current_id = 0
+topic_map = {} #topic -> URL list
 def load_chromaz(topic, ollama_ef=None):
     #load from persistent DB from book topic directory FULL..
     global client
     if client is None:
-        client = init_chromaz()
+        client = init_chromaz(True) #test persistence..
 
     coll = client.get_or_create_collection(name=topic, embedding_function=ollama_ef)
+    if topic not in topic_map:
+        #only load once.. 
+        topic_map[topic] = []
+
+        unique_urls = list({metadata["#"]: metadata for metadata in coll.get()["metadatas"] if "#" in metadata}.values())
+        
+        for metadata in unique_urls:
+            metadata['=='] = 0 #set to 0 references..
+            topic_map[topic].append(metadata)
+
     return coll
 
 def init_chromaz(persist=False, path="./my_chroma_db"):
@@ -51,10 +66,13 @@ def mod_length(lang):
     return mod_len_map.get(lang, 1000)
 
 def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'):
+    if (url in [metadata['#'] for metadata in topic_map.get(topic, [])]):
+        remove_data(topic, "", url=url)
+        #refresh data..
     ollama_ef = embedding_functions.OllamaEmbeddingFunction(
     url="http://localhost:11434",
     model_name=embedding  # Ensure 'embedding' variable holds your model string, e.g., 'nomic-embed-text'
-    )
+    )    
     collection = load_chromaz(topic, ollama_ef)
     #adjust max_len based on language
     max_len = mod_length(lang)
@@ -64,19 +82,53 @@ def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'
     ids = []
     import hashlib
     ids = [hashlib.sha256(doc.encode()).hexdigest() for doc in chunks]
+    now = datetime.now().timestamp()
     for i, chunk in enumerate(chunks):
-        metadatas.append({"url": url, "offset": current_offset, "topic": topic})
+        #== is number of times referenced.  Dont decay as quickly if referenced..
+        metadatas.append({"#": url, ":": current_offset, "**": topic, '..': now, '==': 0})
         current_offset += len(chunk)
         global current_id
         #ids.append(f"{current_id}")
         #current_id += 1
 
     print(f"Adding data with IDs: {ids}")
+    #do we need upsert?  dont worry about for now, very unlikely to re-add
     collection.add(
         documents=chunks,
         metadatas=metadatas,
         ids=ids
     )
+
+    #do random decay..
+    decay(topic, collection)
+
+
+def decay(topic, collection):
+    if (topic in topic_map and len(topic_map[topic]) > 100):
+        print(f"Decaying data for topic: {topic}")
+        for metadata in topic_map[topic]:
+            now = datetime.now().timestamp()
+            if ('..' in metadata and now -metadata['..'] > 30 * 24 * 3600):  # decay if older than ? 1 month for now
+                if ('==' in metadata and metadata['=='] == 0):
+                    #remove
+                    if (random.random() <  random_decay):  # 99% chance to keep for now
+                        remove_data(topic, "", url=metadata['#'])
+
+
+def remove_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'):
+    ollama_ef = embedding_functions.OllamaEmbeddingFunction(
+    url="http://localhost:11434",
+    model_name=embedding  # Ensure 'embedding' variable holds your model string, e.g., 'nomic-embed-text'
+    )
+    collection = load_chromaz(topic, ollama_ef)
+
+    print(f"Removing data with URL: {url}")
+    collection.delete(
+        where={"#": url}
+
+#        ids=ids
+    )
+
 
 def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
     ollama_ef = embedding_functions.OllamaEmbeddingFunction(
@@ -96,6 +148,7 @@ def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
     metadatas = results["metadatas"]
     #create struct with each 
     ret = []
+
     for i in range(len(ids)):
         for j in range(len(ids[i])):
             ret.append({
@@ -104,6 +157,14 @@ def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
                 "distance": distances[i][j],
                 "metadata": metadatas[i][j] if metadatas else None
             })
+            metadatas[i][j]['=='] += 1
+            #find in topic_map and increment
+
+            if ('#' in metadatas[i][j] and metadatas[i][j]['#'] in topic_map[topic]):
+                #get topic_map entry for this URL
+                match = next((obj for obj in topic_map[topic] if obj['#'] == metadatas[i][j]['#']), None)
+                if match and '==' in match:
+                    match['=='] += 1
 
     return ret
 

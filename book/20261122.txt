@@ -560,3 +560,51 @@ Need some sort of function to display
 Default dont play..
 play with any key Tick/Tock..
 
+
+**languages/helpers/transcriber.py
+--read
+perhaps add logic for ingesting links.  
+Then we are just using the same infrastructure to get text from some location to ingest..
+How to manage sets of links like playlists?  
+Just use a topic ingestion command.  
+Scan for current (time) 10 links in this book topic and load.  
+Already getting book links.  
+
+;> Ingest Topic/Book..
+Get links mentioned, but also read book and ingest links here.  
+$$Depth=1 but recurse.  
+Driver is playwrighty?  
+or 
+**languages/hotkeys.py
+--get_definitions
+just use requests..
+
+
+**extensions/trey/playwrighty.py
+--read_page
+integrate chromaz..
+
+**BOOK
+Python pulling from one directory, while vscode potentially pulling from another.. 
+@@How to integrate?  
+
+**languages/hotkeys.py
+Where to search?  
+        #+7 context
+        "Context Add": [53,60,61],
+        "Context Remove": [53,60,59], 
+        "Context Query": [53,60,58], 
+        "Context Select": [53,60,62],
+        "Context Show": [53,60,52]
+
+Use transcriber topichistory and bookhistory
+~~ need some sort of automated selection as to what page goes with what topic or even book..
+for now just keep persistent history..
+Do we add_data via context_add automatically when loading??  
+
+
+**extensions/vscode/codetutor/src/toolParticipant.ts
+--registerCompletionTool
+When autocompleting command, dont reset at /
+Somewhat better..
+

@@ -66,6 +66,8 @@ class transcriber:
 
         self.chatmessages = []
         self.graphmessages = []
+        self.topichistory = []
+        self.bookhistory = []
         self.shortformvars = ['URL', 'ALIAS', 'FEEDBACK', 'TEXT', 'TRANSCRIPT', 'COMMENT', 'QUERY', 'ANSWER', '**'] #list of variable keys to be displayed in the shortform display.
 
         self.kg_ignorevars = ['TIME', 'WINDOW', 'START', 'END', 'FNAME', 'FILE', 'DURATION', 'LAG'] #vars to ignore in display of info, used for time window commands.
@@ -279,6 +281,7 @@ class transcriber:
     def filter_words(self, langna, words):
         if langna in self.allcmds:
             self.allcmds[langna]['filter'] = words
+            self.allcmds[langna]['filtered'] = [cmd for cmd in self.allcmds[langna]['&&'] if cmd['&&'] in words]
 
     #filter for just this topic
     def filter_topics(self, lang, topics, type='**'):

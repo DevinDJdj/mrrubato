@@ -32,6 +32,8 @@ import config
 
 logger = logging.getLogger(__name__)
 
+from extensions.trey import chromaz
+
 page_cache = [] # this should include history of pages each time.  
 #array of arrays with {query, page, body, links, title, reader_queue, sim_queue, reader_stop_event}
 bookmarks = [] #list of {url, [total_read, total_read]}
@@ -39,6 +41,7 @@ aliases = {} #url to alias map..
 mybrowser = None
 myplaywright = None
 mycontext = None
+mytranscriber = None
 engine_urls = []
 engine_names = []
 last_link_clicked_time = time.time()
@@ -49,14 +52,21 @@ playback_rate = 1.0
 screen_position = (0,0,0,0) #x,y,width,height
 last10 = [] #last 10 bookmark URLs for preloading.
 
-def load(qapp=None):
+def load(qapp=None, transcriber=None):
     """Load the Playwright library and initialize the browser."""
     global mybrowser
     global myplaywright
     global mycontext
     global screen_position
+    global mytranscriber
+    if transcriber is not None:
+        mytranscriber = transcriber
 
     logger.info('Loading Playwright library')
+
+    logger.info('Initializing Chromaz')
+    chromaz.init_chromaz() #persist=True?  
+
     if qapp is not None:
         #connect to signals
         primary_screen = qapp.primaryScreen()
@@ -1416,6 +1426,7 @@ def get_alias_url(url):
 
 def read_page(url, cacheno=-1):
     global current_cache
+    global mytranscriber
     """Search the web for a query using Playwright."""
     #fix relative URLs.  
     # Implement the web search logic here
@@ -1505,6 +1516,12 @@ def read_page(url, cacheno=-1):
     trans = get_video_transcript(cacheno)
     page_cache[cacheno]['video_transcript'] = trans
 
+#    mytranscriber.add_page(body_text, page.url) #read book?  
+    #try separate handling for temporary data..
+    #need lang handling here..
+    chromaz.add_data(mytranscriber.current_topic, body_text, page.url)
+    chromaz.add_data(mytranscriber.current_book, body_text, page.url)
+    
     return body_text, link_data, page, cacheno
 
 def handle_page_error(exc):

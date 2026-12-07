@@ -895,6 +895,7 @@ class _meta:
 
     if (self.selectedtopic and (len(self.topichistory) < 1 or self.selectedtopic['**'] != self.topichistory[-1]['**'] or self.selectedtopic['..'] != self.topichistory[-1]['..'])):
       self.topichistory.insert(0, self.selectedtopic)
+      self.transcriber.topichistory.insert(0, self.selectedtopic)
 
     cmds, ctxt = self.get_context(self.selectedtopic['**'], -1, 5) #get context for topic
     supp_cmds,supp_ctxt = self.get_supp_context(cmds)
@@ -1084,6 +1085,7 @@ class _meta:
     self.transcriber.current_book = self.selectedbook['**'] if self.selectedbook is not None else self.transcriber.current_book
     if (len(self.bookhistory) < 1 or self.selectedbook != self.bookhistory[-1]):
       self.bookhistory.insert(0, self.selectedbook)
+      self.transcriber.bookhistory.insert(0, self.selectedbook)
 
 #    ctxt = self.get_book_context(self.bookarray[self.selectedbookindex]['**'], 5) #get context for book
     ctxt = self.get_book_context(self.selectedbook['**'], 5) if self.selectedbook is not None else "" #get context for book
