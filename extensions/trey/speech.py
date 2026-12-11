@@ -947,6 +947,7 @@ def speak(text="", fname="example_tts.wav", voice='af_heart', vol=1.0, speed=1.0
             tts.speak(text, voice, fname, vol, speed*120)
     except Exception as e:
         print(f"Error in speak function: {e}")
+        logger.info(f"Error in speak function: {e}")
         return ""
 
 def generate_audio(text, fname="example_tts.wav", fast=True):

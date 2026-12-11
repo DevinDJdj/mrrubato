@@ -573,6 +573,15 @@ def go_back(num=1, cacheno=-1):
         logging.warning(f'No valid current cache to go back in')
         return False
 
+
+def thread_load_last10():
+    for url in last10:
+        read_page(url) #preload last 10 bookmarks.            
+        #wait
+        time.sleep(0.5)  #wait a bit need better solution..
+        pause_video() #pause any videos on these pages.
+        #but dont read..
+
 def open_browser():
     global mybrowser
     global myplaywright
@@ -607,12 +616,16 @@ def open_browser():
         #load last 10
         logger.info(f'Preloading last 10 bookmark URLs: {last10}')
         print(f'Last 10 bookmark URLs: {last10}')   
-        for url in last10:
-            read_page(url) #preload last 10 bookmarks.            
-            #wait
-            time.sleep(0.5)  #wait a bit need better solution..
-            pause_video() #pause any videos on these pages.
-            #but dont read..
+        #cant use thread, bc of playwright's sync context
+        thread_load_last10()
+        #thread = threading.Thread(target=thread_load_last10)
+        #thread.start()
+        #for url in last10:
+        #    read_page(url) #preload last 10 bookmarks.            
+        #    #wait
+        #    time.sleep(0.5)  #wait a bit need better solution..
+        #    pause_video() #pause any videos on these pages.
+        #    #but dont read..
 
 #        async with Stealth().use_async(async_playwright()) as p:
 #            browser_type = p.chromium
@@ -835,39 +848,43 @@ def pause_video(cacheno=-1, transcriber=None):
     page = page_cache[cacheno]['page']
 
     #more complex with multiple video controls..
-    page.evaluate("""() => {
-        const video = document.querySelector('video');
-        if (video) {
-            video.pause();
-        }
-    }""")
-    video_playing = False
-
-    url = page.url
-    url = get_unique_url(url)
-
-    if (transcriber is not None): #only transcribe if user pauses..
-        found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
-        video_no = found_item['video_no'] if found_item is not None and 'video_no' in found_item else 0
-        secs = page.evaluate("""([video_no]) => {
-            var timeInSeconds = 0;
+    try:
+        page.evaluate("""() => {
             const video = document.querySelector('video');
             if (video) {
-                // Get the current time in seconds
-                timeInSeconds = video.currentTime;
-                    
+                video.pause();
             }
-            return timeInSeconds;
-        }""", [video_no])
+        }""")
+        video_playing = False
+
+        url = page.url
+        url = get_unique_url(url)
+
+        if (transcriber is not None): #only transcribe if user pauses..
+            found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
+            video_no = found_item['video_no'] if found_item is not None and 'video_no' in found_item else 0
+            secs = page.evaluate("""([video_no]) => {
+                var timeInSeconds = 0;
+                const video = document.querySelector('video');
+                if (video) {
+                    // Get the current time in seconds
+                    timeInSeconds = video.currentTime;
+                        
+                }
+                return timeInSeconds;
+            }""", [video_no])
 
 
-        if (found_item is not None):
-    #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
-            found_item['video_pos'] = round(secs) # Store the actual video position
-        else:
-            found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
-            bookmarks.insert(0, found_item)
-        transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
+            if (found_item is not None):
+        #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
+                found_item['video_pos'] = round(secs) # Store the actual video position
+            else:
+                found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
+                bookmarks.insert(0, found_item)
+            transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
+    except Exception as e:
+        logger.error(f"Error pausing video: {e}")
+
     return 0
 
 
@@ -1050,6 +1067,9 @@ def get_page_details(page):
         #print(link_data)
         logger.info(f'Got page details with {len(body_text)} characters and {len(link_data)} links')
         logger.info(f'Found offsets for {offset_found} links, could not find offsets for {offset_notfound} links')
+
+        #combine_lines
+        body_text = combine_lines(body_text)
         body_text = '$$TITLE=' + page.title() + '\n' + body_text
 
 
@@ -1060,7 +1080,30 @@ def get_page_details(page):
         return body_text, link_data, alt_text_data
 
 
-
+def combine_lines(body_text):
+    lines = body_text.splitlines()
+    maxlen = max(len(line) for line in lines) if lines else 0
+    logger.info(f"Max line length: {maxlen}")
+    logger.info(f"Total number of lines: {len(lines)}")
+    combined_lines = []
+    current = ""
+    if (maxlen <= 250):
+        for line in lines:
+            current += " " + line
+            if (line.strip() == ""):
+                combined_lines.append(current)
+                current = ""
+            elif (len(current) > 700 and line.strip().endswith(('.', '!', '?'))):
+                combined_lines.append(current)
+                current = ""
+            elif (len(current) > 1000):
+                combined_lines.append(current)
+                current = ""
+        if current:
+            combined_lines.append(current)
+        logger.info(f"Combined lines: {len(combined_lines)}")
+        return '\n'.join(combined_lines)
+    return body_text
 
 def browser_disconnected_handler(cacheno):
     logger.info(f"Browser disconnected")
@@ -1137,13 +1180,29 @@ def select_pre_text_range(page, pre_selector, search_string):
             
             // Clear any existing selections
             const selection = window.getSelection();
+
+            // 1. Save all current selection ranges
+            const savedRanges = [];
+            for (let i = 0; i < selection.rangeCount; i++) {
+                savedRanges.push(selection.getRangeAt(i).cloneRange());
+            }            
+
             selection.removeAllRanges();
             
             // Use the browser's built-in window.find to locate, highlight, and scroll
             // parameters: (string, caseSensitive, backwards, wrapAround, wholeWord, searchInFrames, showDialog)
             const found = window.find(text, false, false, true, false, false, false);
             
+
+            // 3. If it fails, restore the previous selection
+            if (!found) {
+                selection.removeAllRanges();
+                for (const range of savedRanges) {
+                    selection.addRange(range);
+                }
+            }
             return found;
+
         }
     """, {"selector": pre_selector, "text": search_string})
 
@@ -1469,7 +1528,9 @@ def read_page(url, cacheno=-1):
 
     if (url != ''):
         try:
-            page.goto(url, wait_until="domcontentloaded")
+            res = page.goto(url, wait_until="domcontentloaded")
+            if (res and not res.ok):
+                logging.warning(f'Failed to navigate to URL: {url}')
         except Exception as e:
             logging.error(f'Error navigating to URL: {url} - {e}')
             return "", [], page, cacheno

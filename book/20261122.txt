@@ -601,6 +601,8 @@ Use transcriber topichistory and bookhistory
 ~~ need some sort of automated selection as to what page goes with what topic or even book..
 for now just keep persistent history..
 Do we add_data via context_add automatically when loading??  
+test..
+
 
 
 **extensions/vscode/codetutor/src/toolParticipant.ts
@@ -608,3 +610,43 @@ Do we add_data via context_add automatically when loading??
 When autocompleting command, dont reset at /
 Somewhat better..
 
+
+**extensions/trey/playwrighty.py
+--read_page
+Too long to load..
+this may be because of add_data
+chromaz adding data should run in background..
+
+
+Need to combine lines of text when generating audio with single line pre text.  
+#ALEXANDER_SOLZHENITSYN/ONE_DAY_IN_THE_LIFE_OF_IVAN_DENISOVICH|https://archive.org/stream/dli.ernet.236166/236166-One%20%20Day%20%20In%20%20The%20Life%20%20Of%20%20Ivan%20%20Denisovich_djvu.txt
+
+
+#https://chopinproject.com/chopin-complete-works/
+
+
+**extensions/trey/mywindow.py
+Still UI mechanism issue on load causes delay..
+Try to fix load delay..
+Currently around 30 secs but all in the UI framework issues..
+Reading twice all data takes about 10 seconds..
+
+**MATH
+#https://alpo.ge/remark.pdf
+#https://github.com/CocoSgt/riemann-hypothesis-lean
+
+
+What can we write in Lean?  
+#https://github.com/project-numina/LeanGeo/tree/master
+#https://github.com/loganrjmurphy/LeanEuclid
+
+
+**jLwVWmVOHYw
+$$:=56:00
+Not bad..
+
+
+
+**generate/generatetts.py
+test..
+Should be better perhaps

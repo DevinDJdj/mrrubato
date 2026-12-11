@@ -1,4 +1,6 @@
+import asyncio
 from datetime import datetime
+import re
 import random
 
 import chromadb
@@ -19,18 +21,25 @@ random_decay = 0.99
 client = None
 current_id = 0
 topic_map = {} #topic -> URL list
+
+def get_name(topic):
+    clean = re.sub(r'[^a-zA-Z0-9]', '_', topic)
+    top = clean
+    return top
+
 def load_chromaz(topic, ollama_ef=None):
     #load from persistent DB from book topic directory FULL..
     global client
     if client is None:
         client = init_chromaz(True) #test persistence..
 
-    coll = client.get_or_create_collection(name=topic, embedding_function=ollama_ef)
+    top = get_name(topic)
+    coll = client.get_or_create_collection(name=top, embedding_function=ollama_ef)
     if topic not in topic_map:
         #only load once.. 
         topic_map[topic] = []
 
-        unique_urls = list({metadata["#"]: metadata for metadata in coll.get()["metadatas"] if "#" in metadata}.values())
+        unique_urls = list({metadata["url"]: metadata for metadata in coll.get()["metadatas"] if "url" in metadata}.values())
         
         for metadata in unique_urls:
             metadata['=='] = 0 #set to 0 references..
@@ -66,7 +75,7 @@ def mod_length(lang):
     return mod_len_map.get(lang, 1000)
 
 def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'):
-    if (url in [metadata['#'] for metadata in topic_map.get(topic, [])]):
+    if (url in [metadata['url'] for metadata in topic_map.get(topic, [])]):
         remove_data(topic, "", url=url)
         #refresh data..
     ollama_ef = embedding_functions.OllamaEmbeddingFunction(
@@ -85,7 +94,8 @@ def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'
     now = datetime.now().timestamp()
     for i, chunk in enumerate(chunks):
         #== is number of times referenced.  Dont decay as quickly if referenced..
-        metadatas.append({"#": url, ":": current_offset, "**": topic, '..': now, '==': 0})
+        #cant use # as reserved in chromadb
+        metadatas.append({"url": url, ":": current_offset, "**": topic, '..': now, '==': 0})
         current_offset += len(chunk)
         global current_id
         #ids.append(f"{current_id}")
@@ -93,11 +103,17 @@ def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'
 
     print(f"Adding data with IDs: {ids}")
     #do we need upsert?  dont worry about for now, very unlikely to re-add
-    collection.add(
+    
+    asyncio.to_thread(collection.add,
         documents=chunks,
         metadatas=metadatas,
         ids=ids
     )
+    # collection.add(
+    #     documents=chunks,
+    #     metadatas=metadatas,
+    #     ids=ids
+    # )
 
     #do random decay..
     decay(topic, collection)
@@ -112,7 +128,7 @@ def decay(topic, collection):
                 if ('==' in metadata and metadata['=='] == 0):
                     #remove
                     if (random.random() <  random_decay):  # 99% chance to keep for now
-                        remove_data(topic, "", url=metadata['#'])
+                        remove_data(topic, "", url=metadata['url'])
 
 
 def remove_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'):
@@ -162,7 +178,7 @@ def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
 
             if ('#' in metadatas[i][j] and metadatas[i][j]['#'] in topic_map[topic]):
                 #get topic_map entry for this URL
-                match = next((obj for obj in topic_map[topic] if obj['#'] == metadatas[i][j]['#']), None)
+                match = next((obj for obj in topic_map[topic] if obj['url'] == metadatas[i][j]['url']), None)
                 if match and '==' in match:
                     match['=='] += 1
 

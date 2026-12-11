@@ -2491,6 +2491,7 @@ class MyWindow(QMainWindow):
           pcommands = ['Click Link_', 'Select Book_', 'Select Topic_', 
                        'Select Tab_', 'Close Tab_', 'Time Zoom_', 'Read Link_', 
                        'Select Window_', 'Ask_', 'Define_', 'Entity_', 
+                       'Context Query_',
                        'Select Filter_', 
                        'GIT FUNCTION_']
           if (l['cmd'] in pcommands):
@@ -2544,6 +2545,28 @@ class MyWindow(QMainWindow):
             for i2, l2 in enumerate(self.label_ps):
                 self.label_ps[i2].setText("")            
             cnt = 0
+
+          elif (l['cmd'] == 'Context Query'):
+
+
+
+            for k, v in l['vars'].items():
+                no = int(k) #extract number from digit key
+                if (k.isdigit()):
+                    self.label_filter_info[no].setText(f"$${k}={l['vars']['&'+k]}")
+                    self.label_filter_info[no].update()
+                    if (no > 2):
+                        continue
+                    if '&&' in l['vars']:                        
+                        fulltext += f"\n&&\n{self.format_ptext(l['vars']['&&'])}\n"
+                    fulltext += f"\n{v}\n"
+                    fulltext += f"{l['vars']['&'+k]}\n"
+
+                    mktxt = markdown.markdown(fulltext)
+                    self.label_main[no].setText(mktxt)
+
+
+
 
         elif (type == '~~'):
             test = ''

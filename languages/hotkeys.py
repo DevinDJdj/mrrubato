@@ -1686,12 +1686,12 @@ class hotkeys:
     if (topic != ""):
       res = chromaz.search_data(topic, query)
       for i, r in enumerate(res):
-        vars[f'{i}'] = r['metadata']['#'] + ":" + r['metadata'][':']
+        vars[f'{i}'] = r['metadata']['url'] + ":" + r['metadata'][':']
         vars[f'&{i}'] = r['document']
     if (book != ""):
       res = chromaz.search_data(book, query)
       for i, r in enumerate(res):
-        vars[f'{i}'] = r['metadata']['#'] + ":" + r['metadata'][':']
+        vars[f'{i}'] = r['metadata']['url'] + ":" + r['metadata'][':']
         vars[f'&{i}'] = r['document']
     # display results..
     #left side context..
