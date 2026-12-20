@@ -421,6 +421,7 @@ class MyWindow(QMainWindow):
                         logger.error(f'!!> Show Image {fname} not found')
 
             case "Screen Toggle":
+
                 tohide = vars.get('HIDE', 'True')
                 if (self.isVisible()):
                     #remove stale info?  
@@ -433,6 +434,7 @@ class MyWindow(QMainWindow):
                         op = self.get_setting('OPACITY', 0.4, lang)
                         op = float(vars.get('OPACITY', op))
                         self.setWindowOpacity(op)
+                        self.tempopacity = 0
                         self.add_setting('OPACITY', op, lang)
                 else:
                     op = self.get_setting('OPACITY', 0.4, lang)
@@ -440,6 +442,7 @@ class MyWindow(QMainWindow):
                     rec = self.get_setting('RECORD', 'False', lang)
                     rec = vars.get('RECORD', rec)
                     self.setWindowOpacity(op)
+                    self.tempopacity = 0
                     self.add_setting('OPACITY', op, lang)
                     self.add_setting('RECORD', rec, lang)
                     
@@ -1129,6 +1132,7 @@ class MyWindow(QMainWindow):
         self.qr_in = []
         self.qr_out = []
         self.ocrtext = ""
+        self.tempopacity = 0
         self.windowlabels = {} #list of window details by pid
         self.windowcounter = 0
         self.screenshots = [] #list of screenshots per monitor
@@ -1144,6 +1148,8 @@ class MyWindow(QMainWindow):
         self.video_cache_index = 0
         self.qr_cache = [] #cache of QR data and structures.
         self.qr_cache_index = 0 #index for navigating through the QR cache.
+        self.func_cache = {} #cache of function results..
+
         #allow for selection for any of the past n videos..{'_': img or video, '**': fname, '(': st, ')': et, '..': current_time}
         self.myactions = [] #list of current actions to display, updated by QR commands.
         self.trey_data = {} #current data to display, updated by QR commands and transcription.
@@ -2491,7 +2497,7 @@ class MyWindow(QMainWindow):
           pcommands = ['Click Link_', 'Select Book_', 'Select Topic_', 
                        'Select Tab_', 'Close Tab_', 'Time Zoom_', 'Read Link_', 
                        'Select Window_', 'Ask_', 'Define_', 'Entity_', 
-                       'Context Query_',
+                       'Context Query_', 'Context Select_',
                        'Select Filter_', 
                        'GIT FUNCTION_']
           if (l['cmd'] in pcommands):
@@ -2520,7 +2526,9 @@ class MyWindow(QMainWindow):
             context = l['vars'].get('context', None)
             if (context is not None):
                 fulltext += f"\n{context}\n"
-          elif (l['cmd'] == 'Ask'):
+
+          askcommands = ['Ask']
+          if (l['cmd'] in askcommands):
             if 'ANSWER' in l['vars']:
                 
                 fulltext += f"\nAnswer: {self.format_ptext(l['vars']['ANSWER'])}\n"
@@ -2546,24 +2554,26 @@ class MyWindow(QMainWindow):
                 self.label_ps[i2].setText("")            
             cnt = 0
 
-          elif (l['cmd'] == 'Context Query'):
+          contextcmds = ['Context Query', 'Context Select_', 'Context Select']
+          if (l['cmd'] in contextcmds):
+            #show context in main and in 
 
-
-
+            idx = int(l['vars'].get(':', 0))
+            selected = int(l['vars'].get('selected', 0))
             for k, v in l['vars'].items():
-                no = int(k) #extract number from digit key
-                if (k.isdigit()):
-                    self.label_filter_info[no].setText(f"$${k}={l['vars']['&'+k]}")
-                    self.label_filter_info[no].update()
-                    if (no > 2):
-                        continue
-                    if '&&' in l['vars']:                        
-                        fulltext += f"\n&&\n{self.format_ptext(l['vars']['&&'])}\n"
-                    fulltext += f"\n{v}\n"
-                    fulltext += f"{l['vars']['&'+k]}\n"
+                if (k.isdigit()):  
+                    no = int(k) #extract number from digit key
+                    if (k.isdigit()):
+                        self.label_filter_info[no].setText(f"$${k}={l['vars']['&'+k]}")
+                        self.label_filter_info[no].update()
 
-                    mktxt = markdown.markdown(fulltext)
-                    self.label_main[no].setText(mktxt)
+                        if (no >= 12+selected and no <= 12+selected+2):
+                            fulltext = self.short_display(f"{v}") #link
+                            fulltext += f"\n{l['vars']['&'+k]}\n" 
+                            if '&&' in l['vars']:                        
+                                fulltext += f"\n&&\n{self.format_ptext(l['vars']['&&'])}" #query?
+                            mktxt = markdown.markdown(fulltext)
+                            self.label_main[no-(12+selected)].setText(mktxt)
 
 
 
@@ -2605,6 +2615,9 @@ class MyWindow(QMainWindow):
         #adjust readable text first..
         #check for last last command is it list_bookmarks.  
 
+        if (self.tempopacity == 0):
+            self.tempopacity = self.windowOpacity()
+            self.setWindowOpacity(self.tempopacity*2 if self.tempopacity*2 < 1 else 1)
         self.show_p(struct)
         self.update_info(data)
 
@@ -2618,6 +2631,10 @@ class MyWindow(QMainWindow):
         if (self.is_complete_cmd(struct)): #only display if completion
             #truncate this command to show everything but suggestions.  
             #only add to cache if complete command..
+            #get rid of highlighted window.  Only highlight while displaying info during command..
+            if (self.tempopacity > 0):
+                self.setWindowOpacity(self.tempopacity)
+                self.tempopacity = 0
             self.qr_cache.insert(0, {'data': data, 'struct': struct})
             if (self.qr_cache_index != 0):
                 self.qr_cache_index +=1

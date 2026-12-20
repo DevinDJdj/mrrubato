@@ -37,6 +37,10 @@ class selector:
   def __init__(self, array, currentindex = 0, reverse=True):
     self.array = array
     self.currentindex = currentindex
+    if (self.currentindex < 0):
+      self.currentindex = 0
+    if (self.currentindex >= len(self.array)):
+      self.currentindex = len(self.array) - 1
     self.browseindex = 0
     self.selected = 0
     self.lastkey = 0
@@ -101,10 +105,13 @@ class selector:
     start = 0
     if len(self.array) < 12:
       start = 12 - len(self.array) + self.currentindex + 1
-      vars['idx'] = self.currentindex
-      vars[':'] = self.currentindex
-    else:
-      vars['idx'] = self.currentindex
+    elif (self.currentindex < 12):
+      start = 12 - self.currentindex
+    vars['idx'] = self.currentindex
+    vars[':'] = self.currentindex
+
+
+    vars['start'] = start
     vars['len'] = len(self.array)
     for i, l in enumerate(self.get_visible()):
       n = i + start
@@ -118,6 +125,11 @@ class selector:
             vars[f'{n}'] += f' {cmd} {text}'
         else: #topic instance
           vars[f'{n}'] = l[entry]
+          if (entry == '**' and '&&' in l and isinstance(l['&&'], str)):
+            vars[f'&{n}'] = f'{l["&&"]}'
+          elif (entry == '**' and '&&' in l and isinstance(l['&&'], list) and len(l['&&']) > 0):
+            #book entry we assume..
+            vars[f'&{n}'] = f'{l["&&"][len(l["&&"])-1]["_"]}:{l["&&"][len(l["&&"])-1]["&&"]}' #just last CMD for this book now..
       else:
         vars[f'{n}'] = l
 #          vars[f'href{i}'] = l['href']

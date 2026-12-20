@@ -650,3 +650,173 @@ Not bad..
 **generate/generatetts.py
 test..
 Should be better perhaps
+seems better..
+
+**extensions/trey/playwrighty.py
+--select_pre_text_range
+only if not skipping..
+Maybe need more general state shift.
+
+
+Still cant watch live sports..
+#https://www.youtube.com/live/fhiNTD4zoto
+
+[50,52,57] [50]
+[49,50,53,53]
+[49,48,53,53]
+
+How to give feedback..
+
+**extensions/trey/mywindow.py
+Need some sort of Graphic generated for feedback..
+On play, annotate time and start MIDI feedback.  
+Read midi file if exists, otherwise generate new.  
+Add to feedback track.  
+
+If feedback given, save..
+Use YTID, or just hash of full link perhaps..
+SHA256 hash folder name which represents full URL..
+store midi track here
+If exists, read/edit..
+hashlib.sha256(text.encode("utf-8"))
+;/transcripts/video/feedback/SHA256/TIME.mid
+or
+;/transcripts/base/feedback/SHA256/TIME.mid
+Text just based on 0.1 sec per char..
+If giving feedback on amount read..
+
+SHA256 can represent prev internal recording as well
+mid2array, just keep array representation.  
+And all graphics come from time array representation
+second array of ordered objects.  
+[ [], [{':': MICROSECOFFSET, '_': note/word}]]
+not sure I like this struct.  
+
+**extensions/mywindow.py
+--showQR
+label_qr
+Just use image to represent feedback and potential jump location for Web and Video whatever is active..  
+Use color to indicate message.  
+mid2image
+Vertical by help?  
+0.7 to 0.8
+overlap with scroll bar for text..
+can write some short words perhaps..
+Generate vertical image and scroll with time.  
+Complete overlay and zoomed overlay..
+;> Next/Prev selection
+similar to tick/tock..
+
+
+        # 2. Extract a 600x400 portion starting at (x=1450, y=1450)
+        viewport_rect = QRect(1450, 1450, 600, 400)
+        cropped_pixmap = large_pixmap.copy(viewport_rect)
+
+Filter words for this display..
+;> <check>FilterB
+
+
+**languages/base.py
+;61
+
+@@How to indicate feedback or not..
+;> <base>Pause
+;> <base>Unpause
+
+
+Just use [52] feedback lang as well?  
+No end.. 
+Basically keep compatibility with single note struct..
+52,54 OK
+52,55 G
+extend with 52,51
+and use one controller for now..
+
+54,52 E
+55,52 E
+
+54,55 G
+55,54 OK
+
+try
+2-letter no closure, 3-letter with closure..
+52,56,57 comment..
+
+**extensions/vscode/codetutor/src/toolParticipant.ts
+--startWatchingTranscriber
+Need to reset lasturl each day..
+test..
+
+**extensions/trey/synth.py
+need to make this sound more pleasing..
+
+**languages/video.py
+Make a screenshot selector..
+Just give common boxes to select.  
+Or previously generated boxes..
+
+Selector has location, select, shape options, size options, and adjustment options..
+Shape, size, location, adjust
+
+Use the combination to actually draw..
+
+
+
+**languages/hotkeys.py
+test context query..
+Context auto-added to topic/book when browser loaded..
+Perhaps we dont want this in future, not sure..
+        "Context Query": [53,60,58], 
+
+
+test context_select..
+
+What is function when we select graph entity?  
+How do we distinguish between the two.   
+_OK = entities?  
+Should add 'n&' to entities..
+
+test open URL from context select..
+
+
+**languages/base.py
+test feedback generation..
+;transcripts/base/feedback/
+
+**extensions/trey/playwrighty.py
+--thread_load_last10
+Dont show tab until it is dom loaded..
+Jump to each location on the page even if not reading it..
+Let me see data, not blank pages..
+
+
+!!2026-12-20 12:26:33 INFO     Got Body for: https://openstax.org/books/introduction-computer-science/pages/1-conceptual-questions
+!!2026-12-20 12:26:33 INFO     Got page details with 1189 characters and 0 links
+==
+why no links even waiting for domcontentloaded..
+
+??
+$$
+
+#https://openstax.org/books/introduction-computer-science/pages/1-conceptual-questions
+Need better handling of hidden menu links..
+We only pick up visible links at the moment.  
+Dynamic menus are problematic..
+
+
+**extensions/trey/mywindow.py
+--tempopacity
+
+test this functionality..
+Should help with reading, not sure if 0.2 or 0.3 best..
+
+@@ Should we just have a standard QR, and this points to full live transcript..
+replicate any files in transcript folder as well..
+Use firebase temp link, and create simple transcript history listing and page..
+This should show all topic selections..
+Only capture complete cmds if screen toggled (and recording?)..
+
+Whether changing QR or not..
+
+Need to select right topics..
+Not good sampling right now..

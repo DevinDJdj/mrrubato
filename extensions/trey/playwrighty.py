@@ -48,6 +48,7 @@ last_link_clicked_time = time.time()
 current_cache = -1 #current cache page we are on.
 video_playing = False
 playback_rate = 1.0
+is_skipping = False
 
 screen_position = (0,0,0,0) #x,y,width,height
 last10 = [] #last 10 bookmark URLs for preloading.
@@ -65,7 +66,7 @@ def load(qapp=None, transcriber=None):
     logger.info('Loading Playwright library')
 
     logger.info('Initializing Chromaz')
-    chromaz.init_chromaz() #persist=True?  
+    #chromaz.init_chromaz() #persist=True?  dont need to initialize..
 
     if qapp is not None:
         #connect to signals
@@ -367,7 +368,7 @@ def remove_bookmark_at_index(index):
 def remove_bookmark(url):
     global bookmarks
     url = get_unique_url(url)
-    logger.info(f"Removing bookmark for {url}")
+#    logger.info(f"Removing bookmark for {url}")
     found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
     if (found_item is not None):
         bookmarks.remove(found_item)
@@ -377,7 +378,7 @@ def remove_bookmark(url):
 def add_bookmark(url, total_read, text="", video_pos=-1):
     global bookmarks
     url = get_unique_url(url)
-    logger.info(f'Adding bookmark for {url} at offset {total_read} from {len(bookmarks)} bookmarks')
+#    logger.info(f'Adding bookmark for {url} at offset {total_read} from {len(bookmarks)} bookmarks')
     found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
     body_length = page_cache[current_cache]['length'] if current_cache >=0 and current_cache < len(page_cache) else 0
     if (found_item is not None): 
@@ -731,10 +732,13 @@ def get_ppage(cacheno=-1, activate=True): #get playwright page from cacheno
         if mycontext is None:
             mycontext = browser     #browser.new_context()
         all_tabs: list[Page] = mycontext.pages
+        orig = all_tabs[current_cache] if len(all_tabs) > current_cache else None
         if (cacheno > -1 and len(all_tabs) > cacheno):
             page = all_tabs[cacheno]
         else:   
             page = mycontext.new_page()
+            if (orig):
+                orig.bring_to_front()
             if (len(page_cache) == 0):
                 mycontext.pages[0].close() #close the default blank page if we are creating a new one.
             
@@ -836,6 +840,43 @@ def skip_video(cacheno=-1, seconds=0, multiplier=1):
         }
     }""", [seconds, multiplier])
     return 0
+
+
+def get_video_length(cacheno=-1):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+
+    #more complex with multiple video controls..
+    length = page.evaluate("""() => {
+        const video = document.querySelector('video');
+        if (video) {
+            return video.duration;
+        }
+        return -1;
+    }""")
+    return length
+
+def get_video_position(cacheno=-1):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+
+    #more complex with multiple video controls..
+    position = page.evaluate("""() => {
+        const video = document.querySelector('video');
+        if (video) {
+            return video.currentTime;
+        }
+        return -1;
+    }""")
+    return position
 
 def pause_video(cacheno=-1, transcriber=None):
     global current_cache
@@ -1089,7 +1130,13 @@ def combine_lines(body_text):
     current = ""
     if (maxlen <= 250):
         for line in lines:
-            current += " " + line
+            #handle archive.org style line breaks with '¬' character
+            current = current.rstrip()  # Remove trailing whitespace
+            if current.endswith('¬'):
+                current = current[:-1]  # Remove the '¬' character
+            else: 
+                current += " "  
+            current += line
             if (line.strip() == ""):
                 combined_lines.append(current)
                 current = ""
@@ -1173,6 +1220,9 @@ def get_scroll_amount(cacheno, total_read):
 
 def select_pre_text_range(page, pre_selector, search_string):
     # 3. Use evaluate to find, select, and scroll to it via JavaScript
+    #only do this if we are not in a skip state, otherwise we will lose our selection.
+    if is_skipping:
+        return False
     page.evaluate("""
         ({selector, text}) => {
             //const element = document.querySelector(selector);
@@ -1206,6 +1256,16 @@ def select_pre_text_range(page, pre_selector, search_string):
         }
     """, {"selector": pre_selector, "text": search_string})
 
+def get_page_length(cacheno=-1):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+    return len(page_cache[cacheno]['body'])
+
+
 def update_page_offset(cacheno=-1, total_read=0):
     if (last_link_clicked_time is not None and time.time() - last_link_clicked_time < 1):
         #if we have clicked a link in the last second, we may be in the process of navigating to a new page, so skip updating the offset for now to avoid conflicts.
@@ -1218,6 +1278,8 @@ def update_page_offset(cacheno=-1, total_read=0):
         return total_read
     q2 = page_cache[cacheno]['reader_queue']
     url = page_cache[cacheno]['page'].url
+
+        
 #    print("Updating page offset for URL:", url)
     while (q2 is not None and not q2.empty()):
         total_read = q2.get() #get current link number.  
@@ -1306,7 +1368,9 @@ def update_page_offset(cacheno=-1, total_read=0):
 #                    scrollbyamount = get_scroll_amount(cacheno, total_read)
 #                    logger.info(f'Scroll {scrollbyamount} for text: {temptext[:50]}')
 #                    page_cache[cacheno]['page'].evaluate(f"window.scrollBy(0, {scrollbyamount})")
-                    select_pre_text_range(page_cache[cacheno]['page'], "*", temptext[:50])
+                    
+                    select_pre_text_range(page_cache[cacheno]['page'], "*", temptext[:40]) #use 40 char for now
+
             except Exception as e:
                 logging.error(f'Error locating text: {temptext} - {e}')
 
@@ -1537,6 +1601,8 @@ def read_page(url, cacheno=-1):
     orig_url = page.url
     logging.info(f'Page loaded: {page.url}')
     body_text, link_data, alt_text_data = get_page_details(page)
+    
+    page.bring_to_front() #only after loaded..
 #        await page.close()
 #        await browser.close()
 

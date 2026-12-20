@@ -5,6 +5,9 @@ import random
 
 import chromadb
 import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 import sys
 #Local imports
 sys.path.insert(0, 'c:/devinpiano/') #config.json path
@@ -74,6 +77,40 @@ mod_len_map = {"en": 1000, "fr": 1000, "ja": 500}
 def mod_length(lang):
     return mod_len_map.get(lang, 1000)
 
+
+background_tasks: set[asyncio.Task] = set()
+
+def _log_task_error(task: asyncio.Task) -> None:
+    background_tasks.discard(task)
+    if not task.cancelled():
+        exc = task.exception()
+        if exc:
+            logger.exception("Chroma task failed", exc_info=exc)
+
+def enqueue_chromaz_add(collection, chunks, metadatas, ids) -> asyncio.Task:
+    task = asyncio.create_task(
+        asyncio.to_thread(
+            collection.add,
+            documents=chunks,
+            metadatas=metadatas,
+            ids=ids,
+        )
+    )
+    background_tasks.add(task)
+    task.add_done_callback(_log_task_error)
+    return task
+
+def enqueue_chromaz_remove(collection, url) -> asyncio.Task:
+    task = asyncio.create_task(
+        asyncio.to_thread(
+            collection.delete,
+            where={"#": url}
+        )
+    )
+    background_tasks.add(task)
+    task.add_done_callback(_log_task_error)
+    return task
+
 def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'):
     if (url in [metadata['url'] for metadata in topic_map.get(topic, [])]):
         remove_data(topic, "", url=url)
@@ -102,13 +139,12 @@ def add_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-moe'
         #current_id += 1
 
     print(f"Adding data with IDs: {ids}")
+    logger.info(f";**{topic} {collection.count()}")
+    logger.info(f";**{topic} Adding data {len(ids)} chunks with URL: {url}")
     #do we need upsert?  dont worry about for now, very unlikely to re-add
     
-    asyncio.to_thread(collection.add,
-        documents=chunks,
-        metadatas=metadatas,
-        ids=ids
-    )
+    enqueue_chromaz_add(collection, chunks, metadatas, ids)
+    #await asyncio.to_thread(collection.add,        documents=chunks,        metadatas=metadatas,        ids=ids    )
     # collection.add(
     #     documents=chunks,
     #     metadatas=metadatas,
@@ -138,15 +174,12 @@ def remove_data(topic, text, url="", lang="en", embedding='nomic-embed-text-v2-m
     )
     collection = load_chromaz(topic, ollama_ef)
 
-    print(f"Removing data with URL: {url}")
-    collection.delete(
-        where={"#": url}
-
-#        ids=ids
-    )
+    logger.info(f"Removing data with URL: {url}")
+    #await asyncio.to_thread(collection.delete,        where={"#": url})
+    enqueue_chromaz_remove(collection, url)
 
 
-def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
+def search_data(topic, query, embedding='nomic-embed-text-v2-moe', limit=5):
     ollama_ef = embedding_functions.OllamaEmbeddingFunction(
         url="http://localhost:11434",
         model_name=embedding
@@ -154,10 +187,16 @@ def search_data(topic, query, embedding='nomic-embed-text-v2-moe'):
     collection = load_chromaz(topic, ollama_ef)
     results = collection.query(
         query_texts=[query],
-        n_results=5
+        n_results=limit
     )
 
     #dont like this return structure, but..
+    logger.info(f"Search results for topic: {topic} with query: {query}")
+    logger.info(f"Results: {results}")
+    if (len(results["ids"]) == 0 or len(results["ids"][0]) == 0):
+        logger.info("No results found.")
+        logger.info(f"Document count: {collection.count()} for topic: {topic}")
+        return []
     ids = results["ids"]
     documents = results["documents"]
     distances = results["distances"]

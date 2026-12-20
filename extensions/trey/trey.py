@@ -537,6 +537,8 @@ def play_l(l, pctcomplete=0.0):
     c = 261.63 * 4 #high C
     c *= 2 ** ((l['numlinks'] - 1) / 12) #each link increases pitch by a semitone
     length = 50
+    #too much noise in some cases..
+    rand_synth = random.random() < 0.2 #20% chance to play a synth indicator
     if (c > 10000):
         #audible range, no need to use upper limits yet..
         c = 10000
@@ -549,29 +551,29 @@ def play_l(l, pctcomplete=0.0):
         type="blurb"
     else:
         type="content"
-    if (type == "menu"):
-
-#        winsound.Beep(round(c), 50) #short beep to indicate menu
-        synth.play_synth([53], 36, 0.05)
-    elif (type == "title"):
-#        winsound.Beep(round(c/2), 50) #short beep to indicate title
-        synth.play_synth([41], 36, 0.05)
-    elif (type == "blurb"):
-#        winsound.Beep(round(c/2), 100) #short beep to indicate blurb
-        synth.play_synth([41], 36, 0.1)
-    else:
-#        winsound.Beep(round(c/4), 200) #short beep to indicate content
-        synth.play_synth([29], 36, 0.2)
-    
-    if (pctcomplete > 0.0):
-        #play a quick ascending scale to indicate progress through document
-        localseq = []
-        for i in range(6):
-            if (pctcomplete >= (i-1)/5):
-                localseq.append(53 + i)
-#                winsound.Beep(round(c*2 * (1 + i/12)), 20)
-        if (len(localseq) > 0):
-            synth.play_synth(localseq, 36, 0.02)
+    if (rand_synth):
+        if (type == "menu"):
+    #        winsound.Beep(round(c), 50) #short beep to indicate menu
+            synth.play_synth([53], 36, 0.05)
+        elif (type == "title"):
+    #        winsound.Beep(round(c/2), 50) #short beep to indicate title
+            synth.play_synth([41], 36, 0.05)
+        elif (type == "blurb"):
+    #        winsound.Beep(round(c/2), 100) #short beep to indicate blurb
+            synth.play_synth([41], 36, 0.1)
+        else:
+    #        winsound.Beep(round(c/4), 200) #short beep to indicate content
+            synth.play_synth([29], 36, 0.2)
+        
+        if (pctcomplete > 0.0):
+            #play a quick ascending scale to indicate progress through document
+            localseq = []
+            for i in range(6):
+                if (pctcomplete >= (i-1)/5):
+                    localseq.append(53 + i)
+    #                winsound.Beep(round(c*2 * (1 + i/12)), 20)
+            if (len(localseq) > 0):
+                synth.play_synth(localseq, 36, 0.02)
 
 
 def play_ldmap(ldmap):
@@ -840,7 +842,9 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
 
     if (cacheno < 0):
         remove_temp_audio(f"./temp/{cacheno}") #clear old cache if exists.
-    generate_tts(text, VOICE, vol=play_volume, rate=play_speed, skip=skip, cacheno=cacheno, lang=lang, numlines=100) #pre-generate 100 at a time..
+    logger.info(f"Generating TTS from line {skip} with play_speed={play_speed}")     
+    full_text = text   
+    generate_tts(full_text, VOICE, vol=play_volume, rate=play_speed, skip=skip, cacheno=cacheno, lang=lang, numlines=100) #pre-generate 100 at a time..
 
     lang_speeds = {'en': 1.0, 'ja': 0.35, 'zh': 0.3, 'es': 1.1, 'de': 0.9} #this calculation needs some adjustment
     lang_multiplier = lang_speeds.get(lang, 1.0)
@@ -868,7 +872,7 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
             play_speed = config.cfg['trey']['player']['speed'][lang] if lang in config.cfg['trey']['player']['speed'] else config.cfg['trey']['player']['speed']['default'] #adjusting this dynamically, how much value?  
             #For now just generate in batches of 100.. no dynamic adjustment of play_speed.  Just use config file..
             logger.info(f"Regenerating TTS from line {idx} with play_speed={play_speed}")
-            generate_tts(text, VOICE, vol=play_volume, rate=play_speed, skip=idx, cacheno=cacheno, lang=lang, numlines=100) #pre-generate, and use new play_speed
+            generate_tts(full_text, VOICE, vol=play_volume, rate=play_speed, skip=idx, cacheno=cacheno, lang=lang, numlines=100) #pre-generate, and use new play_speed
         l = lines[idx]
         combined = "" #line to hold combined short lines and read together. 
         combined_counter = 0 
@@ -998,6 +1002,7 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
         print(f'Line offset: {link_density_map[idx]["offset"]}')
         total_read = link_density_map[idx]['offset']
         sound_file = link_density_map[idx]['audio']
+        """
         if (len(l) <= 5 and idx > 5 and idx < len(lines)-1):
             combined += " " + l
             combined_counter += 1
@@ -1006,63 +1011,55 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
                 l = combined.strip()
                 combined_counter = 0
                 combined = ""
+        """
         sound_length = -1
-        if (len(l) > 10) or len(temptext) > 20:
-            try:
-                if (temptext != ""):
-                    l = temptext + " " + l
-                    print(f'Combined: {l}')
-                    temptext = ""
-                    sound_file = f"./temp/{cacheno}/{idx}_combined.wav"
-                else:
-                    sound_file = f"./temp/{cacheno}/{idx}.wav"
-    #            communicate = edge_tts.Communicate(text, VOICE)
-    #            await communicate.save(sound_file)
-                #play the line type info first
-                play_l(link_density_map[idx], idx/len(lines))
+        try:
+            sound_file = f"./temp/{cacheno}/{idx}.wav"
+#            communicate = edge_tts.Communicate(text, VOICE)
+#            await communicate.save(sound_file)
+            #play the line type info first
+            play_l(link_density_map[idx], idx/len(lines))
 
-                if (os.path.exists(sound_file)):
-                    print(f'Playing pre-generated audio: {sound_file}')
-                    #get length
-                    sound_length = speech.get_duration(sound_file) #actual dynamic duration..
-                    currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
-                else:
-                    print(f'Generating and playing audio: {l} for {cacheno} at line {idx}')
-                    subtitle_file = f"./temp/{cacheno}/{idx}.srt"
-                    lesc = l.replace('"', '\\"')
+            if (os.path.exists(sound_file)):
+                print(f'Playing pre-generated audio: {sound_file}')
+                #get length
+                currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
+                sound_length = speech.get_duration(sound_file) #actual dynamic duration..
+            else:
+                print(f'Generating and playing audio: {l} for {cacheno} at line {idx}')
+                subtitle_file = f"./temp/{cacheno}/{idx}.srt"
+                lesc = l.replace('"', '\\"')
 
 #                    suc = os.system(f"edge-tts --voice \"{VOICE}\" --write-media \"{sound_file}\" --text \"{lesc}\" --write-subtitles \"{subtitle_file} --rate=\"-10%\" > NUL 2>&1")
 #                    suc = speech.speak(l, sound_file, VOICE, vol, rate)
-                    suc = ""
-                    if (torch.cuda.is_available() and False): #too slow generating real-time..
-                        #suc = speech.speak_cmd(lesc, sound_file, VOICE, vol, rate)
-                        print("speaking with kokoro tts...")
-                        suc = speech.speak(lesc, sound_file, VOICE, vol, rate)
-                        print("speak command returned: " + str(suc))
-                    if (suc == ""):
-                        print(f'Error generating audio fallback to tts.speak')
-                        tts.speak(speech.substitute_tts(lesc), VOICE, sound_file, vol, rate*120)
+                suc = ""
+                if (torch.cuda.is_available() and False): #too slow generating real-time..
+                    #suc = speech.speak_cmd(lesc, sound_file, VOICE, vol, rate)
+                    print("speaking with kokoro tts...")
+                    suc = speech.speak(lesc, sound_file, VOICE, vol, rate)
+                    print("speak command returned: " + str(suc))
+                if (suc == ""):
+                    print(f'Error generating audio fallback to tts.speak')
+                    tts.speak(speech.substitute_tts(lesc), VOICE, sound_file, vol, rate*120)
 
 #                    sound_file = f"./temp/{idx}.wav"
-                    #fast not working.. edge-tts much better quality than speechbrain tts.
+                #fast not working.. edge-tts much better quality than speechbrain tts.
 #                    cmd = f"python ./extensions/trey/speech.py --text \"{l}\" --fname \"{sound_file}\""
 #                    os.system(cmd)
-                    if (os.path.exists(sound_file)):
-                        if (play_speed != 1.0):
-                            #dynamically adjust play speed for sound file, maybe dont want to do this.  
-                            a = 0
-                        sound_length = speech.get_duration(sound_file) #actual dynamic duration..
+                if (os.path.exists(sound_file)):
+                    if (play_speed != 1.0):
+                        #dynamically adjust play speed for sound file, maybe dont want to do this.  
+                        a = 0
+                    currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
+                    sound_length = speech.get_duration(sound_file) #actual dynamic duration..
 
-                        currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
 #                time.sleep(0.5) #short pause between lines
-            except Exception as e:
-                logger.error(f'Error in TTS playback: {e}')
-                logger.error(f'{l}')
-                print(f'Error in TTS playback: {e}')
-                total_read += len(l) + 1 #include newline
-                continue
-        else:
-            temptext += " " + l
+        except Exception as e:
+            logger.error(f'Error in TTS playback: {e}')
+            logger.error(f'{l}')
+            print(f'Error in TTS playback: {e}')
+            total_read += len(l) + 1 #include newline
+            continue
 
         if random.randint(0,100) < 5:
             print(f'Total read: {total_read}')

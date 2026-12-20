@@ -397,6 +397,7 @@ export function startWatchingMMAP(name: string){
 
 var transcriberTopic = "";
 var lasturl = "";
+var lastdate = 0;
 var transcriberTopics = {}; //populate latest topic for each language.  Reduce repetition
 
 export function getSelectionInfo(editor: vscode.TextEditor | undefined): string {
@@ -581,6 +582,11 @@ export function startWatchingTranscriber(lang: string, transcriptFolder: string 
                 console.log("Transcribed topics:", topics);
                 let today = new Date();
                 let todaydate = today.getFullYear()*10000 + (today.getMonth()+1)*100 + today.getDate();
+                if (todaydate !== lastdate){
+                    lasturl = ""; //reset URL so we get context for new day file..
+
+                }
+                lastdate = todaydate;
                 let file = todaydate + ".txt";
                 if (topics.length > 0){
                     //read commands and do something..
