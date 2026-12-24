@@ -1,6 +1,6 @@
 import logging
 from extensions.trey import synth, speech
-from languages._meta import _BOOK, _META
+from languages._meta import _BOOK, _META, selector
 import languages.helpers.timewindow as timewindow
 
 from PIL import Image
@@ -47,6 +47,8 @@ class book:
     self.selectedbook = None
     self.selectedtopicindex = 0
     self.selectedbookindex = 0
+    self.booklinkselectors = {} #book -> link list..
+    self.booklinkselector = None
     self.ext_links = [] #currently selected link structure from book..
     self.ext_link_index = 0
     self.book_links = {}
@@ -122,6 +124,8 @@ class book:
     self.ext_links.sort(key=lambda x: x['..'], reverse=True)
     logger.info(f'External link info: {self.ext_link_index} / {len(self.ext_links)} {self.ext_links[self.ext_link_index] if self.ext_link_index < len(self.ext_links) else "N/A"}')
     logger.info(f'Loaded {len(self.ext_links)} links from book transcripts, across {len(self.alltopics)} topics. Link count: {linkcnt}')
+    self.booklinkselector = selector(self.ext_links)
+
     if (st is not None and et is not None):
       logger.info(f'{self.alltopics}')
 
@@ -292,7 +296,7 @@ class book:
       et = self.transcriber.getTime()
     else:
       st = datetime.fromtimestamp(current_time-self.transcriber.timewindow.window) if current_time is not None else None
-      et = datetime.fromtimestamp(current_time+min(self.transcriber.timewindow.window, 86400)) if current_time is not None else None
+      et = datetime.fromtimestamp(current_time+max(self.transcriber.timewindow.window, 86400)) if current_time is not None else None
     logger.info(f'Loading book links for {book} at time ({st} - {et})')
     if (book is not None and book in self.transcriber.allcmds and book not in self.book_links):
       mybook = self.transcriber.filter_books_recursive(book, start_time=st, end_time=et) #get all book commands for this book, filter by time if provided.
@@ -305,8 +309,10 @@ class book:
       #dont get continuation links.  
 
       logger.info(f'{ext_links}')
-      self.book_links[book] = {'#': ext_links, ':': 0, '..': st } #store current time for this book so we can reload if time changes.
+      self.book_links[book] = {'#': ext_links, ':': 0, '..': st} #store current time for this book so we can reload if time changes.
       ext_links = self.book_links[book]
+      self.booklinkselectors[book] = selector(ext_links['#'])
+
     elif (book in self.book_links and self.book_links[book]['..'] != st):
       #reload links because time change.  
       mybook = self.transcriber.filter_books_recursive(book, start_time=st, end_time=et) #get all book commands for this book, filter by time if provided.  
@@ -319,6 +325,7 @@ class book:
       logger.info(f'{ext_links}')
       self.book_links[book] = {'#': ext_links, ':': 0, '..': st } #store current time for this book so we can reload if time changes.
       ext_links = self.book_links[book]
+      self.booklinkselectors[book] = selector(ext_links['#'], self.booklinkselectors[book].currentindex if book in self.booklinkselectors else 0)
     elif (book in self.book_links):
       ext_links = self.book_links[book]
       logger.info(f'{ext_links}')
@@ -387,7 +394,7 @@ class book:
         _booktopic = True #dont adjust newidx
         linkno = 0
       else:
-        linkno = self.mid - sequence[-1]
+        linkno = sequence[-1] - self.mid
       if (len(sequence) > 1 and sequence[1] == _META+12):
         #use current time window..
         t = self.transcriber.timewindow.currenttime
@@ -396,10 +403,20 @@ class book:
 
     index = 0
     links = []
+    mylink = None
+    vars = {}
     if (_booktopic):
       index, links = self.get_ext_link_index(linkno, t, self.transcriber.current_book) #book links only..
+      mylink = self.booklinkselectors[self.transcriber.current_book].preselect(linkno)
+      vars['#'] = mylink['&&']
+      self.booklinkselectors[self.transcriber.current_book].get_vars(vars, entry='&&')
+
     else:
       index, links = self.get_ext_link_index(linkno, t) #global
+      mylink = self.booklinkselector.preselect(linkno)
+      vars['#'] = mylink['&&']
+      self.booklinkselector.get_vars(vars, entry='&&')
+
     if (index != -1):
       link = links[index]
     else:
@@ -410,7 +427,8 @@ class book:
     last15 = links[max(0, index-11):min(index+13, len(links))]
     last15.reverse()
     #does this match up with keys?  
-    vars = {}
+
+    """
     start = 0
 #    if len(self.ext_links) < 12:
 #      start = 12 - len(self.ext_links) + self.ext_link_index + 1
@@ -423,6 +441,7 @@ class book:
     for i, l in enumerate(last15):
       vars[f'{i+start}'] = l['&&']
     vars['linkno'] = linkno
+    """
 
     self.set_qr(self.func, vars)
 
@@ -445,7 +464,7 @@ class book:
       if (sequence[0] == _META and len(sequence)==1):
         _booktopic = True #dont adjust newidx
       else:
-        linkno = self.mid - sequence[-1]
+        linkno = sequence[-1] - self.mid
 
       if (len(sequence) > 1 and sequence[1] == _META+12):
         #use current time window..
@@ -455,21 +474,31 @@ class book:
     
     index = 0
     links = []
+    mylink = None
+    vars = {}
     if (_booktopic):
       index, links = self.get_ext_link_index(linkno, t, self.transcriber.current_book, update=True) #book links only..
+      mylink = self.booklinkselectors[self.transcriber.current_book].select(linkno) if self.booklinkselectors.get(self.transcriber.current_book) else None
+
+
     else:
       index, links = self.get_ext_link_index(linkno, t, update=True) #global
-
-
-    if (index != -1):
-
-      link = links[index]
-      logger.info(f'Reading link: {index} {link["&&"]}')
-      self.open_link(link['&&'])
-
+      mylink = self.linkselector.select(linkno) if self.linkselector else None
+    if (mylink):
+      vars['#'] = mylink['&&']
+      logger.info(f'#{mylink["&&"]}')
+      self.open_link(mylink['&&'])
     else:
-      logger.error(f'Invalid link number: {linkno}')
-      return -1
+      logger.error(f'No link found for link number: {linkno}')
+
+#    if (index != -1):
+#      link = links[index]
+#      logger.info(f'Reading link: {index} {link["&&"]}')
+#      self.open_link(link['&&'])
+
+#    else:
+#      logger.error(f'Invalid link number: {linkno}')
+#      return -1
     
     return 0
   

@@ -1023,8 +1023,8 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
             if (os.path.exists(sound_file)):
                 print(f'Playing pre-generated audio: {sound_file}')
                 #get length
-                currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
                 sound_length = speech.get_duration(sound_file) #actual dynamic duration..
+                currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
             else:
                 print(f'Generating and playing audio: {l} for {cacheno} at line {idx}')
                 subtitle_file = f"./temp/{cacheno}/{idx}.srt"
@@ -1050,8 +1050,8 @@ def play_in_background(text, links=[], offset=0, stop_event=None, skip_event=Non
                     if (play_speed != 1.0):
                         #dynamically adjust play speed for sound file, maybe dont want to do this.  
                         a = 0
-                    currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
                     sound_length = speech.get_duration(sound_file) #actual dynamic duration..
+                    currentsound = playsound(sound_file, block=False) # Ensure this thread blocks for its sound
 
 #                time.sleep(0.5) #short pause between lines
         except Exception as e:

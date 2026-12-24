@@ -288,6 +288,7 @@ export function logCommand(command: string, topic: string = "") {
                 return;
             }
         }
+
     
         let logPath = genbookFolder + "/" + formatDate(mynow) + ".txt"; //get the date in YYYYMMDD format.
         let topiccmd = "";

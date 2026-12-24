@@ -820,3 +820,76 @@ Whether changing QR or not..
 
 Need to select right topics..
 Not good sampling right now..
+
+move main_label
+
+continue with timeline and feedback..
+First timeline is own feedback for selected topic/link..
+Second will be other feedback..
+Or if no link selected, what to show..
+
+For now create graphic of bookmarks and comments..
+
+
+**.vscode/mcp.json
+      "git": {
+        "command": "C:\\Users\\devin\\.local\\bin\\uvx",
+        "args": ["mcp-server-git", "--repository", "C:\\devinpiano\\testing\\DeepSpeech"]
+      },
+      "mcpiano":{
+        "command": "C:\\Users\\devin\\.local\\bin\\uv",
+        "args": [
+            "--directory",
+            "C:\\devinpiano\\music\\server\\mcp\\mcpiano\\",
+            "run",
+            "main.py"
+                ],
+        "env": {}
+
+
+**languages/helpers/transcriber.py
+--filter_params
+tickz test..
+do we get updated graphics..
+ok..
+test on some book..
+
+#EULER/ELEMENTS_OF_ALGEBRA | https://archive.org/stream/elementsofalgebr00eule/elementsofalgebr00eule_djvu.txt
+
+
+**extensions/trey/playwrighty.py
+--get_ppage 
+should update page offset perhaps..
+ok..
+
+Need some easy way to start reading for navigated to link..
+
+Some text on timeline perhaps..
+@@ What to display when no bookmarks or feedback?  
+
+
+**languages/base.py
+test feedback..
+[64]
+[66]
+[67]
+
+[61,60]
+
+--screenshot
+test if we can pass through to video handler without issue..
+
+@@ is ast.eval working as we expect?  
+
+
+**languages/book.py
+--read_link
+
+@@ how to add more generally filter by book or by topic..
+
+test use of selector..
+OK, selector appears ok.  
+test selection..
+Does it jump to location correctly..
+
+

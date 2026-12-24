@@ -330,9 +330,25 @@ def transcribe_bookmark(url, cacheno=-1, transcriber=None, name="hotkeys", remov
             alias = get_alias(url)   
 
             transcriber.write(name, "Add Bookmark", {
-            'URL': url,'ALIAS': alias, 'TOTAL_READ': total_read,':': total_read, 'BODY_LENGTH': body_length,'TEXT': text, '&&': text, 'VIDEO_NO': video_no, 'VIDEO_POS': video_pos
+            'URL': url,'ALIAS': alias, 'TOTAL_READ': total_read,':': total_read, 'BODY_LENGTH': body_length,'TEXT': text, '&&': text, 'VIDEO_NO': video_no, 'VIDEO_POS': video_pos, 
+            '**': transcriber.current_topic, '***': transcriber.current_book
             })  
 
+
+
+def get_bookmarks(url, cacheno=-1):
+    global bookmarks
+    url = get_unique_url(url)
+    logger.info(f"Getting Bookmarks for {url}")
+    found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
+    if (found_item is not None):
+        return found_item['total_read']
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (page_cache[cacheno]['current_offset'] is not None and url in page_cache[cacheno]['current_offset']):
+        return [ page_cache[cacheno]['current_offset'][url] ]
+    
+    return []
 
 
 def get_bookmark(url, cacheno=-1):
@@ -578,10 +594,18 @@ def go_back(num=1, cacheno=-1):
 def thread_load_last10():
     for url in last10:
         read_page(url) #preload last 10 bookmarks.            
-        #wait
-        time.sleep(0.5)  #wait a bit need better solution..
-        pause_video() #pause any videos on these pages.
-        #but dont read..
+        try: 
+            b = get_bookmark(url)
+            if (b > 0 and b < len(page_cache[0]['body'])):
+                temptext = page_cache[0]['body'][b:b+40]
+                select_pre_text_range(page_cache[0]['page'], "*", temptext) #use 40 char for now
+
+            #wait
+            time.sleep(0.5)  #wait a bit need better solution..
+            pause_video() #pause any videos on these pages.
+            #but dont read..
+        except Exception as e:
+            logger.error(f'!!load last 10 error {url}\n!!{e}')
 
 def open_browser():
     global mybrowser
@@ -732,6 +756,7 @@ def get_ppage(cacheno=-1, activate=True): #get playwright page from cacheno
         if mycontext is None:
             mycontext = browser     #browser.new_context()
         all_tabs: list[Page] = mycontext.pages
+        all_tabs.reverse()
         orig = all_tabs[current_cache] if len(all_tabs) > current_cache else None
         if (cacheno > -1 and len(all_tabs) > cacheno):
             page = all_tabs[cacheno]
@@ -739,6 +764,7 @@ def get_ppage(cacheno=-1, activate=True): #get playwright page from cacheno
             page = mycontext.new_page()
             if (orig):
                 orig.bring_to_front()
+                #jump to page location while waiting..
             if (len(page_cache) == 0):
                 mycontext.pages[0].close() #close the default blank page if we are creating a new one.
             
@@ -842,7 +868,21 @@ def skip_video(cacheno=-1, seconds=0, multiplier=1):
     return 0
 
 
-def get_video_length(cacheno=-1):
+def get_feedback_offset(cacheno=-1):
+    pos = get_video_position(cacheno)
+    length = get_video_length(cacheno)
+    if (pos >= 0 and length > 0):
+        return pos, length
+
+    total_read = update_page_offset()
+
+    length = get_page_length()
+    return total_read/10, length/10 #convert to seconds, assuming 10 chars per second for easy calculation
+
+
+    
+
+def get_video_length(cacheno=-1, videono=0):
     global current_cache
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
@@ -851,16 +891,16 @@ def get_video_length(cacheno=-1):
     page = page_cache[cacheno]['page']
 
     #more complex with multiple video controls..
-    length = page.evaluate("""() => {
+    length = page.evaluate("""([video_no]) => {
         const video = document.querySelector('video');
         if (video) {
             return video.duration;
         }
         return -1;
-    }""")
+    }""", [videono])
     return length
 
-def get_video_position(cacheno=-1):
+def get_video_position(cacheno=-1, videono=0):
     global current_cache
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
@@ -869,14 +909,20 @@ def get_video_position(cacheno=-1):
     page = page_cache[cacheno]['page']
 
     #more complex with multiple video controls..
-    position = page.evaluate("""() => {
+    secs = page.evaluate("""([video_no]) => {
+        var timeInSeconds = 0;
         const video = document.querySelector('video');
         if (video) {
+            // Get the current time in seconds
             return video.currentTime;
+                
         }
         return -1;
-    }""")
-    return position
+    }""", [videono])
+
+    return secs
+
+
 
 def pause_video(cacheno=-1, transcriber=None):
     global current_cache
@@ -902,27 +948,19 @@ def pause_video(cacheno=-1, transcriber=None):
         url = get_unique_url(url)
 
         if (transcriber is not None): #only transcribe if user pauses..
+
             found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
             video_no = found_item['video_no'] if found_item is not None and 'video_no' in found_item else 0
-            secs = page.evaluate("""([video_no]) => {
-                var timeInSeconds = 0;
-                const video = document.querySelector('video');
-                if (video) {
-                    // Get the current time in seconds
-                    timeInSeconds = video.currentTime;
-                        
-                }
-                return timeInSeconds;
-            }""", [video_no])
+            secs = get_video_position(cacheno, video_no)
 
-
-            if (found_item is not None):
-        #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
-                found_item['video_pos'] = round(secs) # Store the actual video position
-            else:
-                found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
-                bookmarks.insert(0, found_item)
-            transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
+            if (secs >= 0):
+                if (found_item is not None):
+            #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
+                    found_item['video_pos'] = round(secs) # Store the actual video position
+                else:
+                    found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
+                    bookmarks.insert(0, found_item)
+                transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
     except Exception as e:
         logger.error(f"Error pausing video: {e}")
 
@@ -1270,7 +1308,7 @@ def update_page_offset(cacheno=-1, total_read=0):
     if (last_link_clicked_time is not None and time.time() - last_link_clicked_time < 1):
         #if we have clicked a link in the last second, we may be in the process of navigating to a new page, so skip updating the offset for now to avoid conflicts.
         return -1
-    global current_cache
+    global current_cache, video_playing
 
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
@@ -1278,6 +1316,9 @@ def update_page_offset(cacheno=-1, total_read=0):
         return total_read
     q2 = page_cache[cacheno]['reader_queue']
     url = page_cache[cacheno]['page'].url
+
+
+
 
         
 #    print("Updating page offset for URL:", url)
@@ -1601,7 +1642,7 @@ def read_page(url, cacheno=-1):
     orig_url = page.url
     logging.info(f'Page loaded: {page.url}')
     body_text, link_data, alt_text_data = get_page_details(page)
-    
+
     page.bring_to_front() #only after loaded..
 #        await page.close()
 #        await browser.close()

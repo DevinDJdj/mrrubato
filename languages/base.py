@@ -28,6 +28,7 @@ class base:
     self.transcriber = None
     self.qapp = qapp
     self.func = None
+    self.mykeys = None
     self.cmd = None
     self.qr = "" #info for QR message
     self.qr_queue = None
@@ -349,10 +350,14 @@ class base:
     return 0  
   
 
+  def screenshot_(self, sequence=[]):
+    """Take Screenshot (internal)."""
+    return self.mykeys.languages['video'].screenshot_(sequence)
+
   def screenshot(self, sequence=[]):
     """Take Screenshot."""
     #call video module to take screenshot
-    return 0
+    return self.mykeys.languages['video'].screenshot(sequence)
 
 
   def read_feedback(self, folder=""):
@@ -377,6 +382,15 @@ class base:
             #assuming relative offset stays same, not sure how to manage this meaningfully any other way for now
             self.feedback[offset].append({'_': note, '..': mytime*lengthmultiplier})
           mytime += msg.time
+
+      if (len(self.feedback) > 0):
+        logger.info(f'Loaded feedback with {len(self.feedback)} entries.')
+        self.set_qr("Read Feedback", {'type': 'base', 'FEEDBACK': self.feedback, 'LENGTH': mid.length})
+        qr = f"<<{self.name}>>\n"
+        qr += self.qr + "\n"
+        self.qr_queue.put(qr)
+        self.qr = ""
+
     return 0
   
   def write_feedback(self):
@@ -412,14 +426,7 @@ class base:
     """Get Feedback Offset."""
     logger.info(f'> Get Feedback Offset {url}')
     if (playwrighty.mybrowser is not None):
-      pos = playwrighty.get_video_position()
-      length = playwrighty.get_video_length()
-      if (pos >= 0 and length > 0):
-        return pos, length
-
-      total_read = playwrighty.update_page_offset()
-      length = playwrighty.get_page_length()
-      return total_read/10, length/10 #convert to seconds, assuming 10 chars per second for easy calculation
+      return playwrighty.get_feedback_offset()
     
     return -1, -1
 
@@ -495,6 +502,7 @@ class base:
     logger.info(f'> Update Feedback {offset} {word}')
     if (offset > 0 and offset < len(self.feedback)):
       self.feedback[int(offset)].append({'_': word, '..': offset})
+      self.set_qr("Update Feedback", {"FEEDBACK": [{"_": word, "..": offset}]  })
     return 0  
   
   def error(self, sequence=[]):

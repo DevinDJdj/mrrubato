@@ -278,6 +278,14 @@ class transcriber:
       return ret
 
 
+    def filter_params(self, langna, params):
+        if (langna in self.allcmds):
+            self.allcmds[langna]['paramfilter'] = params
+            self.allcmds[langna]['paramfiltered'] = [cmd for cmd in self.allcmds[langna]['&&'] if params.items() <= cmd['$$'].items()]
+            return True
+        else:
+            return False
+
     def filter_words(self, langna, words):
         if langna in self.allcmds:
             self.allcmds[langna]['filter'] = words

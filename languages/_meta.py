@@ -105,8 +105,8 @@ class selector:
     start = 0
     if len(self.array) < 12:
       start = 12 - len(self.array) + self.currentindex + 1
-    elif (self.currentindex < 12):
-      start = 12 - self.currentindex
+#    elif (self.currentindex < 12):
+#      start = 12 - self.currentindex
     vars['idx'] = self.currentindex
     vars[':'] = self.currentindex
 

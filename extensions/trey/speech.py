@@ -421,6 +421,8 @@ def get_duration(fname):
     except Exception as e:
         logger.error(f"Error getting duration: {e}")
         print(f"Error getting duration: {e}")
+        time.sleep(0.2) #wait for some time so we can read the file slowly if it is being written..
+
         return -1
 
 #default 10 seconds for comment
@@ -856,6 +858,7 @@ replace_dict = {
     ')': 'close',
     '+': 'plus',
 #    '-': 'minus',
+    '—': 'minus',
     '≠': 'not equal to',
     '≥': 'greater than or equal to',
     '≤': 'less than or equal to',

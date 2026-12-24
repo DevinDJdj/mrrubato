@@ -89,8 +89,10 @@ class hotkeys:
     self.funcdict = {}
     self.suggestions = []
     self.joystate = {}
-
+    self.lasttickz = 0
+    self.tickzinterval = 5
     self.lasturl = None
+    self.lastreadurl = None
 
     #dictionary for word meanings
     self.dictionary = {}
@@ -652,12 +654,41 @@ class hotkeys:
   def save_state(self):
     #for now just save_bookmark.  eventually save more state here.
     self.add_bookmark()
-    
+
+
+
   def set_audio_location(self):
     #set audio location queue for this language.  
     #set to last one only.
     #dont actually need param...
-    playwrighty.update_page_offset()
+
+    if (playwrighty.mybrowser is not None):
+      playwrighty.update_page_offset()
+      if (time.time()-self.tickzinterval > self.lasttickz): #not sure if this is a good interval
+        self.lasttickz = time.time()
+        url = playwrighty.get_url()
+        
+        pos, length = playwrighty.get_feedback_offset()
+        #assume if we have an open browser, we always have a current location..
+        #explicit message to update location of graphic.. probably better ways to do this..
+        if (self.qr_queue is not None):
+          vars = {'POS': pos, 'LENGTH': length}
+
+          if (self.lastreadurl != url):
+            vars['URL'] = url
+            vars['BOOKMARKS'] = playwrighty.get_bookmarks(url)
+
+
+
+            
+
+          self.set_qr("Tickz", vars) #do again to load graph..
+          qr = "<<_meta>>\n"
+          qr += self.qr + "\n"
+          self.qr_queue.put(qr)
+          self.qr = ""
+
+          self.lastreadurl = url
 
   #state = foreground window + tab state for browser..
   def get_app_state(self):
