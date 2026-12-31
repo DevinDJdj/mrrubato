@@ -3,3 +3,4 @@
 #ALKHWARIZMI/ALJABAR | https://archive.org/stream/aljabar_alkhwarizmi/columbia_aco000196_hi_2_djvu.txt
 #EULER/ELEMENTS_OF_ALGEBRA | https://archive.org/stream/elementsofalgebr00eule/elementsofalgebr00eule_djvu.txt
 
+#EUCLID/ELEMENTS | https://www.gutenberg.org/cache/epub/21076/pg21076-images.html

@@ -11,6 +11,7 @@ import math
 from datetime import datetime, timedelta
 
 
+import ast
 #win32 libraries
 import win32gui
 import win32process
@@ -20,7 +21,7 @@ import win32con
 from PIL import Image, ImageDraw, ImageFont
 from PyQt5.QtWidgets import QApplication, QWidget, QMainWindow, QLabel, QDialog, QVBoxLayout, QSystemTrayIcon, QMenu, QAction, QMessageBox
 from PyQt5.QtGui import QPixmap, QPainter, QPen, QBrush, QImage, QFont, QFontMetrics, QFontDatabase, QIcon, QColor, QCursor
-from PyQt5.QtCore import Qt, QObject, pyqtSignal, QThread, QPoint, QTimer
+from PyQt5.QtCore import Qt, QObject, pyqtSignal, QThread, QPoint, QTimer, QRect
 import PyQt5.QtCore as QtCore
 #video widget..
 from PyQt5.QtMultimediaWidgets import QVideoWidget
@@ -280,8 +281,9 @@ class MyWindow(QMainWindow):
         #get lang.. dont show based on lang for now..
         is_joystick_cmd = next((cmd for cmd in cmds if cmd['lang'] == 'joystick'), None)
         is_tock = next((cmd for cmd in cmds if cmd['lang'] == '_meta' and cmd['cmd'] == 'Tockz'), None)
+        is_tick = next((cmd for cmd in cmds if cmd['lang'] == '_meta' and cmd['cmd'] == 'Tickz'), None)
         if (len(cmds) > 0 and is_joystick_cmd is None):
-            if (is_tock is None):
+            if (is_tock is None and is_tick is None):
                 self.showQR(qrdata, cmds) #refresh QR display
             #process joystick command as needed.  For now just log it.
 
@@ -297,8 +299,9 @@ class MyWindow(QMainWindow):
                         metapos = qrdata.find('<<meta>>')
                         logger.info(f'!!TIME LAG {vars["timestamp"]} {current_time}\n{qrdata[:metapos]}')
 #                        continue #skip this command if time mismatch dont want anything stale..
-                logger.info(f'Parsed QR command: {currentcmd} with vars: {vars}')
-                self.qr_out.append({'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})
+                if (is_tick is None):
+                    logger.info(f'Parsed QR command: {currentcmd} with vars: {vars}')
+                    self.qr_out.append({'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})
                 self.executeQRCommand(currentcmd, vars, cmd['lang'])
             if (cmd['type'] == '~~'):
                 word = cmd['word']
@@ -307,8 +310,16 @@ class MyWindow(QMainWindow):
 #                logger.info(f'Parsed QR word: {word} with keys: {keys}')
                 #process as needed.
                 #add to list of words to display..
+            if (cmd['type'] == '#'):
+                currentcmd = cmd['cmd']
+                vars = cmd['vars']
+                logger.info(f'Parsed QR link: {currentcmd} with vars: {vars}')
+                self.qr_out.append({'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})
+                #pass along link, but should already open via playwrighty.open_link
+#                self.executeQRCommand(currentcmd, vars, cmd['lang'])
 
-        print(f'~~: {len(pwords)}')
+        if (len(pwords) > 0):
+            print(f'~~: {len(pwords)}')
 #        self.updateWords(pwords)
 
     def add_setting(self, key, value, lang='_meta'):
@@ -361,7 +372,8 @@ class MyWindow(QMainWindow):
         import extensions.trey.trey as trey
 
         """Execute a QR command based on the parsed data."""
-        logger.info(f'Executing QR command: {command} with vars: {vars}')
+        if (command != 'Tickz'): #too many tickz
+            logger.info(f'Executing QR command: {command} with vars: {vars}')
         #get current foreground window.  
 
         temp = win32gui.GetForegroundWindow()
@@ -414,6 +426,7 @@ class MyWindow(QMainWindow):
                         logger.error(f'!!> Show Image {fname} not found')
 
             case "Screen Toggle":
+
                 tohide = vars.get('HIDE', 'True')
                 if (self.isVisible()):
                     #remove stale info?  
@@ -426,6 +439,7 @@ class MyWindow(QMainWindow):
                         op = self.get_setting('OPACITY', 0.4, lang)
                         op = float(vars.get('OPACITY', op))
                         self.setWindowOpacity(op)
+                        self.tempopacity = 0
                         self.add_setting('OPACITY', op, lang)
                 else:
                     op = self.get_setting('OPACITY', 0.4, lang)
@@ -433,6 +447,7 @@ class MyWindow(QMainWindow):
                     rec = self.get_setting('RECORD', 'False', lang)
                     rec = vars.get('RECORD', rec)
                     self.setWindowOpacity(op)
+                    self.tempopacity = 0
                     self.add_setting('OPACITY', op, lang)
                     self.add_setting('RECORD', rec, lang)
                     
@@ -552,6 +567,13 @@ class MyWindow(QMainWindow):
                     self.ocrtext = ocrtext
                 written = self.transcriber.write(vars.get('KLANG', 'video'), command, vars, None, False) #dont write intermediate msg?
                 self.set_feedback(written, vars)
+
+            case "Read Feedback" | "Update Feedback":
+                feedback = ast.literal_eval(vars.get('FEEDBACK', '[]'))
+                length = int(vars.get('LENGTH', 0))
+                if (feedback and len(feedback) > 0):
+                    self.generate_timeline(feedback, 0, length, add=True)
+
             case "Screenshot Feedback":
                 #right now we are just calling screenshot..
                 #get OCR, and transcribe.  This is delayed because of the transcription time..
@@ -626,9 +648,55 @@ class MyWindow(QMainWindow):
                 print(f"<<{lang}>>\n$$SPEED=" + str(speed))
             case "Tick":
                 speed = self.get_setting('SPEED', 1.0, lang)
+                run = vars.get('RUN', 'False')
                 print('Tick with speed: ' + str(speed))
-                #jump forward by tick amount.  
-                self.play_tmap(int(speed)) #play next item in tmap
+                if (run == 'True'):
+                    #jump forward by tick amount.  
+                    self.play_tmap(int(speed)) #play next item in tmap
+
+            case "Tickz":
+                type = vars.get('type', 'hotkeys')
+                pos = float(vars.get('POS', 0)) #represents pct done, so how to update feedback graphic..
+                length = float(vars.get('LENGTH', 0))
+                timelinecmds = []
+                bookmarks = ast.literal_eval(vars.get('BOOKMARKS', "[]"))
+
+                if (isinstance(bookmarks, list) and len(bookmarks) > 0):
+                    #receive this each time read URL changes..
+                    print(f';> Tickz {bookmarks}')
+                    for b in bookmarks:
+                        timelinecmds.append({'_': 'BOOKMARK', ':': b/10})
+
+
+                url = vars.get('URL', '')
+                urlcmds = []
+                if (url):
+                    print(f';> Tickz {url}')
+                    logger.info(f';> Tickz {url}')
+                    logger.info(f';> Tickz {pos}/{length}')
+
+                    try:                        
+                        if (self.transcriber.filter_params(type, {'URL': url})):
+                            urlcmds = self.transcriber.allcmds[type]['paramfiltered']
+                            for u in urlcmds:
+                                timelinecmds.append({'_': u['&&'], ':': float(u['vars'][':'])/10})
+                            #use in timeline..
+                    except Exception as e:
+                        logger.error(f'!!> Tickz failed filter_params {e}')
+                        import traceback
+                        logger.error(f'!!{traceback.format_exc()}')
+
+                    #use paramfiltered
+
+                print(f';> Tickz {pos}/{length}')
+                print(f';> Tickz {timelinecmds}')
+                #doesnt regenerate, just moves to pos if no timelinecmds..
+
+                self.generate_timeline(timelinecmds, int(pos), int(length)) #everythin /10 to represent 10 chars/sec..
+
+                        
+                #logger.info(f';> Tickz {pct}')
+                #update timeline graphic location here.. 
 
             case "Tockz":
                 type = vars.get('type', '_meta')
@@ -652,12 +720,15 @@ class MyWindow(QMainWindow):
 
             case "Tock":
                 type = vars.get('type', 'video')
+                run = vars.get('RUN', 'False')
                 speed = self.get_setting('SPEED', 1.0, lang)
                 #jump backward by tick amount.
-                if (type == 'video'):
-                    self.play_tmap(int(-speed)) #play previous item in tmap
-                elif (type == '_meta'):
-                    self.play_tmap(int(-speed)) #play previous item in tmap
+                if (run == 'True'):
+                    if (type == 'video'):
+                        self.play_tmap(int(-speed)) #play previous item in tmap
+                    elif (type == '_meta'):
+                        self.play_tmap(int(-speed)) #play previous item in tmap
+                    
 
             case "Select Book":
                 book = vars.get('book', 'None')
@@ -899,6 +970,9 @@ class MyWindow(QMainWindow):
                     keys = w[2].split(',')
                     ret.append({'type': type, 'lang': lang, 'index': idx, 'word': word, 'keys': keys, 'timestamp': time.time()})
 
+            if (len(type) > 0 and type[0] == '#'):
+                # handle comment or special command here
+                ret.append({'type': '#', 'lang': lang, 'cmd': line[1:], 'vars': vars, 'timestamp': time.time()})
         if (currentcmd != ""):
             #store last command if exists.
             ret.append({'type': type, 'lang': lang, 'cmd': currentcmd, 'vars': vars, 'timestamp': time.time()})                
@@ -1114,6 +1188,7 @@ class MyWindow(QMainWindow):
         self.qr_in = []
         self.qr_out = []
         self.ocrtext = ""
+        self.tempopacity = 0
         self.windowlabels = {} #list of window details by pid
         self.windowcounter = 0
         self.screenshots = [] #list of screenshots per monitor
@@ -1129,6 +1204,9 @@ class MyWindow(QMainWindow):
         self.video_cache_index = 0
         self.qr_cache = [] #cache of QR data and structures.
         self.qr_cache_index = 0 #index for navigating through the QR cache.
+        self.func_cache = {} #cache of function results..
+        self.timelinecmds = [] #cache for all bookmarks, feedback, and other timeline commands
+
         #allow for selection for any of the past n videos..{'_': img or video, '**': fname, '(': st, ')': et, '..': current_time}
         self.myactions = [] #list of current actions to display, updated by QR commands.
         self.trey_data = {} #current data to display, updated by QR commands and transcription.
@@ -1217,7 +1295,7 @@ class MyWindow(QMainWindow):
         self.label_filter_info = []
         for i in range(25): #info 0-3, and addl potential filter/param labels
             self.label_filter_info.append(QLabel("transparent ", self))
-            self.init_label(self.label_filter_info[i], 0, 0.2+0.02*i, 0.2, 0.02, fontsize=8)
+            self.init_label(self.label_filter_info[i], 0, 0.2+0.02*i, 0.15, 0.02, fontsize=8)
 
 
         #mid right
@@ -1228,17 +1306,30 @@ class MyWindow(QMainWindow):
 
 
         #mid mid
-        #BBOX(0.3,0.2,0.7,0.7)
+        #BBOX(0.16,0.2,0.69,0.7)
         self.label_main = []
         for i in range(3):
             self.label_main.append(QLabel("transparent ", self))
-            self.init_label(self.label_main[i], 0.1+0.2*i, 0.2, 0.2, 0.5, fontsize=10)
+            self.init_label(self.label_main[i], 0.16+0.18*i, 0.2, 0.17, 0.5, fontsize=10)
 #            self.label_main.append(QLabel("transparent ", self.video_widget))
 #            self.init_label(self.label_main[i], 0.33*i, 0, 0.33, 1)
             # moving position
             self.label_main[i].setText("Main Label")
 #            self.label_main[i].raise() #bring to front
-        
+
+        #BBOX(0.7, 0.1, 0.79, 0.6)
+        self.label_timeline = []
+        for i in range(2):
+            self.label_timeline.append(QLabel(self))
+            self.init_label(self.label_timeline[i], 0.7 + i*0.05, 0.1, 0.04, 0.5, fontsize=10)        
+            pixmap = QPixmap('timeline.jpg')
+            scaled_pixmap = pixmap.scaled(
+                self.label_timeline[i].size(), 
+                Qt.KeepAspectRatio, 
+                Qt.SmoothTransformation
+            )
+            self.label_timeline[i].setPixmap(scaled_pixmap)
+            self.label_timeline[i].adjustSize()
 
         #bot right
         #BBOX(0.7,0.7,0.9,0.9)
@@ -1270,14 +1361,14 @@ class MyWindow(QMainWindow):
         self.set_p_colors()
 
         #bot left
-        #BBOX(0,0.8, 0.2, 1)
+        #BBOX(0,0.85, 0.2, 1)
         self.label_p = QLabel(self)
         # 2. Set a monospaced font
         font = QFont("Courier", fontsize-2) # Specify font family and size
         font.setFixedPitch(True)    # Ensure it uses the fixed pitch version if available
         self.label_p.setFont(font)    # Apply the font to the label        
         self.label_p.setStyleSheet(f"background-color: rgba(255, 255, 255, 1);color: {self.color};border: 1px solid black;")
-        self.label_p.move(0, self.geo.height() - pwidth)
+        self.label_p.move(0, self.geo.height() - pwidth + int(pwidth/4)) 
         self.label_p.setFixedHeight(pwidth)
         self.label_p.setFixedWidth(pwidth)
         self.label_p.setWordWrap(True)
@@ -1371,6 +1462,70 @@ class MyWindow(QMainWindow):
 
         #start internal thread to check the queue for updates.  
         #and update the window when there is new data.  
+
+
+    def generate_timeline(self, cmds, pos, length, add=False):
+        #only running every 5 seconds, but surely inefficient saving temp files..
+        width = int(self.width()*0.04)
+        height = int(self.height()/2) #0.5 of screen..
+        heightmult = 1
+        if (height/length > 1):
+            heightmult = height/length
+        myoffset = 0
+        for i in range(2):
+            if (i==0):
+                if (len(cmds) > 0): #only generate if we have changed URL
+                    if (add):
+                        self.timelinecmds.extend(cmds)
+                    else:
+                        self.timelinecmds = cmds
+
+                    img = Image.new("RGB", (width, int(length*heightmult)), color="black") #1 pixels for every second..
+                    draw = ImageDraw.Draw(img)
+                    for cmd in self.timelinecmds:
+                        if (':' in cmd and cmd[':'] < length):
+                            y = int(cmd[':']*heightmult)
+                            draw.line([(0, y), (width, y)], fill="orange", width=1)
+                        elif ('..' in cmd and cmd['..'] < length):
+                            y = int(cmd['..']*heightmult)
+                            draw.line([(0, y), (width, y)], fill="orange", width=1)
+                    img.save(f'timeline.png')
+                pixmap = QPixmap(f'timeline.png')
+                starty = pos-int(height/2) #1 pixel per pos..
+                bbox = QRect(0, starty, width, starty+height)
+                cropped_pixmap = pixmap.copy(bbox)
+                self.label_timeline[i].setPixmap(cropped_pixmap)
+                self.label_timeline[i].adjustSize()
+            else:
+                if (len(cmds) > 0):
+                    img = Image.new("RGB", (width, int(length*heightmult)), color="black") #1 pixels for every second..
+                    draw = ImageDraw.Draw(img)
+                    for cmd in self.timelinecmds:
+                        if (':' in cmd and cmd[':'] < length):
+                            y = int((cmd[':']/length)*height)
+                            draw.line([(0, y), (width, y)], fill="orange", width=1)
+                        elif ('..' in cmd and cmd['..'] < length):
+                            y = int((cmd['..']/length)*height)
+                            draw.line([(0, y), (width, y)], fill="orange", width=1)
+                    img.save(f'timeline2.png')
+                    img.save(f'timeline3.png')
+                else:
+                    #draw bbox somewhere.. 
+                    img = Image.open("timeline2.png")
+                    draw = ImageDraw.Draw(img)
+                    starty = int(((pos-int(height/2))/length)*height)
+                    endy = int(((pos+int(height/2))/length)*height)
+                    draw.line([(0, starty), (width, starty)], fill="red", width=2)
+                    draw.line([(0, endy), (width, endy)], fill="red", width=2)
+                    img.save(f'timeline3.png')
+                    #dont like save to disk here, small file, direct conversion code also not pretty..
+
+                pixmap = QPixmap(f'timeline3.png')
+                self.label_timeline[i].setPixmap(pixmap)
+                self.label_timeline[i].adjustSize()
+
+
+
 
     def is_lang_filtered(self, lang):
         return self.transcriber.allcmds.get(lang) and 'filter' in self.transcriber.allcmds[lang] and len(self.transcriber.allcmds[lang]['filter']) > 0
@@ -1968,8 +2123,8 @@ class MyWindow(QMainWindow):
         if (self.currentsound is not None and self.currentsound.is_alive()):
             self.currentsound.stop() #stop current sound, may need to adjust for different playback needs.
 
-    def play_tmap(self, no=0):
-        logger.info(f'Playing next item in time map: {self.tmapindex} + {no}')
+    def play_tmap(self, no=0, run='True'):
+        logger.info(f'Playing next item in time map: {self.tmapindex} + {no} run={run}')
         #find next item in tmap based on current time, and play it.  
         #for now just log it, can add actual playback logic later.
         if (len(self.tmap) == 0):
@@ -1990,10 +2145,15 @@ class MyWindow(QMainWindow):
             t = self.tmap[self.tmapindex]
             print(t)
             if (t.get('timestamp', None) is not None):
+                #should be every item/time..
                 timestamp = t["timestamp"]
                 logger.info(f'Playing item with timestamp: {timestamp} {self.tmapindex}')
                 self.set_time(timestamp) #jump to time of item, can adjust as needed.
-                self.show_tmap(timestamp) #update time map display to show current item, can adjust as needed.
+                #set_time calls show_tmap
+#                self.show_tmap(timestamp) #update time map display to show current item, can adjust as needed.
+                if (run != 'True'):
+                    #just update location in tmap without playing..
+                    return
             try:
                 if (t["vars"].get('fname', None) is not None):
                     logger.info(f'Playing file: {t["vars"]["fname"]}')
@@ -2115,6 +2275,10 @@ class MyWindow(QMainWindow):
 
                     #really want a specific key here..
                     mytime = sorted_tmap[i]['$$'].get('TIME', "_")
+                    if (mytime.isdigit() and int(mytime) > 100000000):
+                        #assume mytime is a Unix timestamp in seconds
+                        mytime = datetime.format("YYYYMMDD_HHMMSS", datetime.from_timestampint(int(mytime)))
+
                     ctxtkey = sorted_tmap[i]['$$']['URL'] if (sorted_tmap[i]['$$'].get('URL', None) is not None) else "_"
                     if (ctxtkey == "_"):
                         ctxtkey = mytime #use text as fallback if no URL, can adjust as needed.
@@ -2292,7 +2456,7 @@ class MyWindow(QMainWindow):
 
 
         
-    def read(self, langs=None, start_time=None, end_time=None):
+    def read(self, langs=None, start_time=None, end_time=None, stats={'total': 0, 'filtered': 0}):
         if (langs is None):
             langs = self.langs
         combined = []
@@ -2301,8 +2465,11 @@ class MyWindow(QMainWindow):
             if (self.transcriber.allcmds.get(lang) and 'filter' in self.transcriber.allcmds[lang] and len(self.transcriber.allcmds[lang]['filter']) > 0):
                 filter_active = True
         for lang in langs:
+            total = 0
+            filtered = 0
             data = self.transcriber.read(lang, start_time, end_time)
             logger.info(f'Reading data for {lang} from {start_time} to {end_time}: {len(data)} entries')
+            total += len(data)
             logger.info(f'Filter active: {filter_active}')
             #combine all data into single array sorted by timestamp
             if (not filter_active):
@@ -2312,11 +2479,19 @@ class MyWindow(QMainWindow):
                     logger.info(f'Applying filter for {lang}: {self.transcriber.allcmds[lang]["filter"]}')
                     words = self.transcriber.allcmds[lang]["filter"]
                     data = [cmd for cmd in data if cmd['&&'] in words]
+                    filtered += len(data)
                     combined.extend(data)
 
         if (len(combined) == 0):
             return combined
         combined.sort(key=lambda x: x['timestamp'])
+        logger.info(f'Total entries: {total}, Filtered entries: {filtered}')
+        stats['total'] = total
+        stats['filtered'] = filtered
+        #use this data for user and visualize..
+        #generate background IMG for the filtered entries. Filtered/Total
+        
+
         return combined
     
             
@@ -2456,6 +2631,7 @@ class MyWindow(QMainWindow):
           pcommands = ['Click Link_', 'Select Book_', 'Select Topic_', 
                        'Select Tab_', 'Close Tab_', 'Time Zoom_', 'Read Link_', 
                        'Select Window_', 'Ask_', 'Define_', 'Entity_', 
+                       'Context Query_', 'Context Select_',
                        'Select Filter_', 
                        'GIT FUNCTION_']
           if (l['cmd'] in pcommands):
@@ -2484,7 +2660,9 @@ class MyWindow(QMainWindow):
             context = l['vars'].get('context', None)
             if (context is not None):
                 fulltext += f"\n{context}\n"
-          elif (l['cmd'] == 'Ask'):
+
+          askcommands = ['Ask']
+          if (l['cmd'] in askcommands):
             if 'ANSWER' in l['vars']:
                 
                 fulltext += f"\nAnswer: {self.format_ptext(l['vars']['ANSWER'])}\n"
@@ -2509,6 +2687,30 @@ class MyWindow(QMainWindow):
             for i2, l2 in enumerate(self.label_ps):
                 self.label_ps[i2].setText("")            
             cnt = 0
+
+          contextcmds = ['Context Query', 'Context Select_', 'Context Select']
+          if (l['cmd'] in contextcmds):
+            #show context in main and in 
+
+            idx = int(l['vars'].get(':', 0))
+            selected = int(l['vars'].get('selected', 0))
+            for k, v in l['vars'].items():
+                if (k.isdigit()):  
+                    no = int(k) #extract number from digit key
+                    if (k.isdigit()):
+                        self.label_filter_info[no].setText(f"$${k}={l['vars']['&'+k]}")
+                        self.label_filter_info[no].update()
+
+                        if (no >= 12+selected and no <= 12+selected+2):
+                            fulltext = self.short_display(f"{v}") #link
+                            fulltext += f"\n{l['vars']['&'+k]}\n" 
+                            if '&&' in l['vars']:                        
+                                fulltext += f"\n&&\n{self.format_ptext(l['vars']['&&'])}" #query?
+                            mktxt = markdown.markdown(fulltext)
+                            self.label_main[no-(12+selected)].setText(mktxt)
+
+
+
 
         elif (type == '~~'):
             test = ''
@@ -2547,6 +2749,10 @@ class MyWindow(QMainWindow):
         #adjust readable text first..
         #check for last last command is it list_bookmarks.  
 
+        #not great structure here.. keys depend on type..
+        if (self.tempopacity == 0 and len(struct) > 0 and struct[0]['type'] == '> ' and struct[0]['cmd'].endswith('_')):
+            self.tempopacity = self.windowOpacity()
+            self.setWindowOpacity(self.tempopacity*2 if self.tempopacity*2 < 1 else 1)
         self.show_p(struct)
         self.update_info(data)
 
@@ -2560,6 +2766,10 @@ class MyWindow(QMainWindow):
         if (self.is_complete_cmd(struct)): #only display if completion
             #truncate this command to show everything but suggestions.  
             #only add to cache if complete command..
+            #get rid of highlighted window.  Only highlight while displaying info during command..
+            if (self.tempopacity > 0):
+                self.setWindowOpacity(self.tempopacity)
+                self.tempopacity = 0
             self.qr_cache.insert(0, {'data': data, 'struct': struct})
             if (self.qr_cache_index != 0):
                 self.qr_cache_index +=1

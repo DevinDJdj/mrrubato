@@ -432,4 +432,561 @@ Generation model and fix/verify or tool?
 Then have verification process, or fixing process..
 Possibly only use existing words in certain scenarios.  
 
+How often do we end up with i.e. valid syntax just with this?  
 
+
+**extensions/vscode/codetutor/src/midi/midi-in.ts
+--activate
+only called when vscode file explorer visible..
+not ideal..
+
+**extensions/vscode/codetutor/src/midi/tree.ts
+
+
+**extensions/vscode/codetutor/src/languages/base.ts
+--tab_
+Should actually have list of tabs now.  
+Try vscode retrieval..
+
+**extensions/vscode/codetutor/src/midi/state.ts
+use this for passing variables between extension and
+languages and mykeys
+
+See if we get tabs visible in trey..
+
+
+**languages/_meta.py
+add jump logic in selector..
+
+**extensions/trey/mywindow.py
+Need indicator for how long the list is.  
+Pass vars for length of list..
+
+**extensions/trey/server/server.py
+test opening link..
+May have difficulty because of thread change..
+
+**extensions/trey/trey.py
+--play_in_background
+--remove_temp_audio
+not removing audio, risks playing stale/previous audio if generation is taking too long.  
+Is this a feature?  
+
+**extensions/vscode/codetutor/src/tokenizer.tsx
+--tokenize
+Some issue with line separation..
+
+**extensions/vscode/codetutor/src/book.ts
+Treat all text one topic deep as own text..
+This allows for book/topic to contain all text relative to first topic link..
+
+
+**extensions/vscode/trey/trey.py
+@@Why is writing to book controlled by trey?  
+Switch to vscode
+
+
+**languages/hotkeys.py
+--click_link_
+need to reverse list..
+continue..
+Assume no ending in dcs when selecting..
+Still failing in some cases..
+When links are clean, appears to work.  
+some issue when we have bad links..
+
+maybe..
+**languages/_meta.py
+--get_visible
+adjust reverse handling..
+
+
+
+**languages/video.py
+Need video jump functionality.  
+
+
+**extensions/trey/trey.py
+logging 2000 startup lines.  
+I think maybe too much?  
+Use DEBUG for some things..
+
+**languages/hotkeys.py
+--comment
+Add microcontext along with URL:L#
+use - for microcontext annotation.
+
+test..
+
+**PREV
+> Screen Toggle
+> Select Book
+> Read Screen
+
+> Time Zoom
+[48,50,53] [54]
+> Filter
+[57,58] [49,56] 
+Need filter for records..
+
+> Tune In
+[48,55,56]
+
+Need visual indication of how many filtered vs not filtered..
+
+**languages/check.py
+--word_filter
+Need filter for semantic similarity..
+Separate function..
+
+Nice, filter gets rid of the unusable commands..
+Multi-filter appears to work ok..
+[57,58] [49,56] 
+[57,58] [53] 
+
+Not perfect..
+But seems to work.
+
+;> RECORD
+Need some sort of annotation here..
+Add transcript record.  
+
+;> summary
+Need some sort of function to display 
+
+
+**extensions/trey/mywindow.py
+--Tick
+Default dont play..
+play with any key Tick/Tock..
+
+
+**languages/helpers/transcriber.py
+--read
+perhaps add logic for ingesting links.  
+Then we are just using the same infrastructure to get text from some location to ingest..
+How to manage sets of links like playlists?  
+Just use a topic ingestion command.  
+Scan for current (time) 10 links in this book topic and load.  
+Already getting book links.  
+
+;> Ingest Topic/Book..
+Get links mentioned, but also read book and ingest links here.  
+$$Depth=1 but recurse.  
+Driver is playwrighty?  
+or 
+**languages/hotkeys.py
+--get_definitions
+just use requests..
+
+
+**extensions/trey/playwrighty.py
+--read_page
+integrate chromaz..
+
+**BOOK
+Python pulling from one directory, while vscode potentially pulling from another.. 
+@@How to integrate?  
+
+**languages/hotkeys.py
+Where to search?  
+        #+7 context
+        "Context Add": [53,60,61],
+        "Context Remove": [53,60,59], 
+        "Context Query": [53,60,58], 
+        "Context Select": [53,60,62],
+        "Context Show": [53,60,52]
+
+Use transcriber topichistory and bookhistory
+~~ need some sort of automated selection as to what page goes with what topic or even book..
+for now just keep persistent history..
+Do we add_data via context_add automatically when loading??  
+test..
+
+
+
+**extensions/vscode/codetutor/src/toolParticipant.ts
+--registerCompletionTool
+When autocompleting command, dont reset at /
+Somewhat better..
+
+
+**extensions/trey/playwrighty.py
+--read_page
+Too long to load..
+this may be because of add_data
+chromaz adding data should run in background..
+
+
+Need to combine lines of text when generating audio with single line pre text.  
+#ALEXANDER_SOLZHENITSYN/ONE_DAY_IN_THE_LIFE_OF_IVAN_DENISOVICH|https://archive.org/stream/dli.ernet.236166/236166-One%20%20Day%20%20In%20%20The%20Life%20%20Of%20%20Ivan%20%20Denisovich_djvu.txt
+
+
+#https://chopinproject.com/chopin-complete-works/
+
+
+**extensions/trey/mywindow.py
+Still UI mechanism issue on load causes delay..
+Try to fix load delay..
+Currently around 30 secs but all in the UI framework issues..
+Reading twice all data takes about 10 seconds..
+
+**MATH
+#https://alpo.ge/remark.pdf
+#https://github.com/CocoSgt/riemann-hypothesis-lean
+
+
+What can we write in Lean?  
+#https://github.com/project-numina/LeanGeo/tree/master
+#https://github.com/loganrjmurphy/LeanEuclid
+
+
+**jLwVWmVOHYw
+$$:=56:00
+Not bad..
+
+
+
+**generate/generatetts.py
+test..
+Should be better perhaps
+seems better..
+
+**extensions/trey/playwrighty.py
+--select_pre_text_range
+only if not skipping..
+Maybe need more general state shift.
+
+
+Still cant watch live sports..
+#https://www.youtube.com/live/fhiNTD4zoto
+
+[50,52,57] [50]
+[49,50,53,53]
+[49,48,53,53]
+
+How to give feedback..
+
+**extensions/trey/mywindow.py
+Need some sort of Graphic generated for feedback..
+On play, annotate time and start MIDI feedback.  
+Read midi file if exists, otherwise generate new.  
+Add to feedback track.  
+
+If feedback given, save..
+Use YTID, or just hash of full link perhaps..
+SHA256 hash folder name which represents full URL..
+store midi track here
+If exists, read/edit..
+hashlib.sha256(text.encode("utf-8"))
+;/transcripts/video/feedback/SHA256/TIME.mid
+or
+;/transcripts/base/feedback/SHA256/TIME.mid
+Text just based on 0.1 sec per char..
+If giving feedback on amount read..
+
+SHA256 can represent prev internal recording as well
+mid2array, just keep array representation.  
+And all graphics come from time array representation
+second array of ordered objects.  
+[ [], [{':': MICROSECOFFSET, '_': note/word}]]
+not sure I like this struct.  
+
+**extensions/mywindow.py
+--showQR
+label_qr
+Just use image to represent feedback and potential jump location for Web and Video whatever is active..  
+Use color to indicate message.  
+mid2image
+Vertical by help?  
+0.7 to 0.8
+overlap with scroll bar for text..
+can write some short words perhaps..
+Generate vertical image and scroll with time.  
+Complete overlay and zoomed overlay..
+;> Next/Prev selection
+similar to tick/tock..
+
+
+        # 2. Extract a 600x400 portion starting at (x=1450, y=1450)
+        viewport_rect = QRect(1450, 1450, 600, 400)
+        cropped_pixmap = large_pixmap.copy(viewport_rect)
+
+Filter words for this display..
+;> <check>FilterB
+
+
+**languages/base.py
+;61
+
+@@How to indicate feedback or not..
+;> <base>Pause
+;> <base>Unpause
+
+
+Just use [52] feedback lang as well?  
+No end.. 
+Basically keep compatibility with single note struct..
+52,54 OK
+52,55 G
+extend with 52,51
+and use one controller for now..
+
+54,52 E
+55,52 E
+
+54,55 G
+55,54 OK
+
+try
+2-letter no closure, 3-letter with closure..
+52,56,57 comment..
+
+**extensions/vscode/codetutor/src/toolParticipant.ts
+--startWatchingTranscriber
+Need to reset lasturl each day..
+test..
+
+**extensions/trey/synth.py
+need to make this sound more pleasing..
+
+**languages/video.py
+Make a screenshot selector..
+Just give common boxes to select.  
+Or previously generated boxes..
+
+Selector has location, select, shape options, size options, and adjustment options..
+Shape, size, location, adjust
+
+Use the combination to actually draw..
+
+
+
+**languages/hotkeys.py
+test context query..
+Context auto-added to topic/book when browser loaded..
+Perhaps we dont want this in future, not sure..
+        "Context Query": [53,60,58], 
+
+
+test context_select..
+
+What is function when we select graph entity?  
+How do we distinguish between the two.   
+_OK = entities?  
+Should add 'n&' to entities..
+
+test open URL from context select..
+
+
+**languages/base.py
+test feedback generation..
+;transcripts/base/feedback/
+
+**extensions/trey/playwrighty.py
+--thread_load_last10
+Dont show tab until it is dom loaded..
+Jump to each location on the page even if not reading it..
+Let me see data, not blank pages..
+
+
+!!2026-12-20 12:26:33 INFO     Got Body for: https://openstax.org/books/introduction-computer-science/pages/1-conceptual-questions
+!!2026-12-20 12:26:33 INFO     Got page details with 1189 characters and 0 links
+==
+why no links even waiting for domcontentloaded..
+
+??
+$$
+
+#https://openstax.org/books/introduction-computer-science/pages/1-conceptual-questions
+Need better handling of hidden menu links..
+We only pick up visible links at the moment.  
+Dynamic menus are problematic..
+
+
+**extensions/trey/mywindow.py
+--tempopacity
+
+test this functionality..
+Should help with reading, not sure if 0.2 or 0.3 best..
+
+@@ Should we just have a standard QR, and this points to full live transcript..
+replicate any files in transcript folder as well..
+Use firebase temp link, and create simple transcript history listing and page..
+This should show all topic selections..
+Only capture complete cmds if screen toggled (and recording?)..
+
+Whether changing QR or not..
+
+Need to select right topics..
+Not good sampling right now..
+
+move main_label
+
+continue with timeline and feedback..
+First timeline is own feedback for selected topic/link..
+Second will be other feedback..
+Or if no link selected, what to show..
+
+For now create graphic of bookmarks and comments..
+
+
+**.vscode/mcp.json
+      "git": {
+        "command": "C:\\Users\\devin\\.local\\bin\\uvx",
+        "args": ["mcp-server-git", "--repository", "C:\\devinpiano\\testing\\DeepSpeech"]
+      },
+      "mcpiano":{
+        "command": "C:\\Users\\devin\\.local\\bin\\uv",
+        "args": [
+            "--directory",
+            "C:\\devinpiano\\music\\server\\mcp\\mcpiano\\",
+            "run",
+            "main.py"
+                ],
+        "env": {}
+
+
+**languages/helpers/transcriber.py
+--filter_params
+tickz test..
+do we get updated graphics..
+ok..
+test on some book..
+
+#EULER/ELEMENTS_OF_ALGEBRA | https://archive.org/stream/elementsofalgebr00eule/elementsofalgebr00eule_djvu.txt
+
+
+**extensions/trey/playwrighty.py
+--get_ppage 
+should update page offset perhaps..
+ok..
+
+Need some easy way to start reading for navigated to link..
+
+Some text on timeline perhaps..
+@@ What to display when no bookmarks or feedback?  
+
+
+**languages/base.py
+test feedback..
+[64]
+[66]
+[67]
+
+[61,60]
+
+--screenshot
+test if we can pass through to video handler without issue..
+
+@@ is ast.eval working as we expect?  
+
+
+**languages/book.py
+--read_link
+
+@@ how to add more generally filter by book or by topic..
+
+test use of selector..
+OK, selector appears ok.  
+test selection..
+Does it jump to location correctly..
+
+OK, better, but we only show bookmarks for current selected time period.  
+Perhaps this is ok..
+
+
+**extensions/vscode/codetutor/src/book.ts
+>$1 curl -fsSL https://ollama.com/install.sh | sh
+> npm update ollama
+
+> curl -X POST http://localhost:11434/api/embed -H "Content-Type: application/json" -d "{\"model\": \"nomic-embed-text\", \"input\": [\"First sentence to embed.\", \"Second sentence to embed.\"]}"
+
+> curl -X POST http://127.0.0.1:11434/api/embed -H "Content-Type: application/json" -d "{\"model\": \"nomic-embed-text\", \"input\": [\"First sentence to embed.\", \"Second sentence to embed.\"]}"
+
+Yeah pretty annoying that npm ollama library stopped working.  
+Had to switch to http requests..
+
+**mykeys.py
+--takeaction
+$$doact=False
+Need ability to simply generate transcript from midi..
+Then we can generate topic-agnostic midi based on past or context, then generate detailed transcript with parameters from that..
+Different process to generate action sequence vs topic relevant parameters..
+
+Also just generate from transcript, but generating from midi will provide different and possibly more useful results..
+
+
+**generate/generateaudio.py
+$$ENV=genenv
+#https://github.com/archinetai/audio-diffusion-pytorch
+
+> pip install audio-diffusion-pytorch
+
+> python generate/generateaudio.py
+
+!!TypeError: XUNet.forward() got an unexpected keyword argument 'mask'
+==
+inpainter = VInpainter(net.net)
+inpainted = inpainter(
+    source=audio,
+    mask=mask,
+
+$$
+
+**models/stability_audio_open/model.ckpt
+#https://huggingface.co/stabilityai/stable-audio-open-1.0
+
+#https://github.com/teticio/audio-diffusion/blob/main/notebooks/conditional_generation.ipynb
+
+#https://github.com/teticio/audio-diffusion/blob/main/notebooks/train_model.ipynb
+
+
+**/testing/generate/audio
+
+
+> git clone https://github.com/teticio/audio-diffusion.git
+> cd audio-diffusion
+> pip install .
+
+> cp ../../../../music/temp/0/* ../data/testinput
+> python scripts/audio_to_images.py --resolution 64,64 --hop_length 1024 --input_dir ../data/testinput --output_dir ../data/testoutput
+
+
+> pip install torchvision
+
+> pip install tensorboard
+> accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput --hop_length 1024 --output_dir ../models/my-audio-model-64 --train_batch_size 16 --num_epochs 100 --gradient_accumulation_steps 1 --learning_rate 1e-4 --lr_warmup_steps 500
+
+
+> rm ../data/testinput/*
+> cp ../../../../transcripts/hotkeys/*.wav ../data/testinput
+> python scripts/audio_to_images.py --resolution 64,64 --hop_length 1024 --input_dir ../data/testinput --output_dir ../data/testoutput
+> accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput --hop_length 1024 --output_dir ../models/my-audio-model-64 --train_batch_size 16 --num_epochs 100 --gradient_accumulation_steps 1 --learning_rate 1e-4 --lr_warmup_steps 500
+
+
+**generate/generateaudio.py
+
+> python generate/generateaudio.py
+@@ Can we mimic voices with something this simple?  
+15 min * 100 epoch = 1 day
+with CPU
+
+8 sec * 100 epoch = 15 mins
+with GPU
+
+
+>#2 python scripts/audio_to_images.py --sample_rate 24000 --resolution 256,256 --hop_length 512 --input_dir ../data/testinput --output_dir ../data/testoutput-256
+>#2 accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput-256 --hop_length 512 --output_dir ../models/my-audio-model-256 --train_batch_size 2  --gradient_accumulation_steps 8 --num_epochs 200 --learning_rate 1e-4 --lr_warmup_steps 500 --scheduler ddim
+
+default sample rate is 22050
+
+!!torch.AcceleratorError: CUDA error: out of memory
+==
+>#2 accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput-256 --hop_length 512 --output_dir ../models/my-audio-model-256 --train_batch_size 1  --gradient_accumulation_steps 16 --num_epochs 200 --learning_rate 1e-4 --lr_warmup_steps 500 --scheduler ddim
+$$
+
+**extensions/trey/speech.py
+--speak
+fix sample_rate not sure why we use 24000
+~~ probably better to use default 44100 22050 or 16000

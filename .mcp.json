@@ -1,0 +1,29 @@
+{
+	"mcpServers": {
+		"git": {
+			"type": "stdio",
+			"command": "C:\\Users\\devin\\.local\\bin\\uvx",
+			"args": [
+				"mcp-server-git",
+				"--repository",
+				"C:\\devinpiano\\testing\\DeepSpeech"
+			],
+			"tools": [
+				"*"
+			]
+		},
+		"mcpiano": {
+			"type": "stdio",
+			"command": "C:\\Users\\devin\\.local\\bin\\uv",
+			"args": [
+				"--directory",
+				"C:\\devinpiano\\music\\server\\mcp\\mcpiano\\",
+				"run",
+				"main.py"
+			],
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

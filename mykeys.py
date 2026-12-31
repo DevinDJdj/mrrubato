@@ -584,14 +584,20 @@ class MyKeys:
     
   def findword(self, sequence=[]):
     """Find word in all languages."""
-    for (l,la) in self.languages.items():
-      #really should use self.keystruct here instead of looping through all languages and words.  This is inefficient.
-      #ret, end = self.get_keystruct(prefix)
-      if (sequence[0] != la.keybot): #maybe have multiple prefix for language, but for now just one.
-        continue #skip if first key doesnt match, this is the most expensive check.
-      word = la.word(self.sequence) 
-      if word != "":
-        return word, l, la
+    if (len(sequence) > 1):
+      for (l,la) in self.languages.items():
+        #really should use self.keystruct here instead of looping through all languages and words.  This is inefficient.
+        #ret, end = self.get_keystruct(prefix)
+        if (sequence[0] != la.keybot): #maybe have multiple prefix for language, but for now just one.
+          continue #skip if first key doesnt match, this is the most expensive check.
+        word = la.word(self.sequence) 
+        if word != "":
+          return word, l, la
+    #special logic for this, not ideal but need to handle non-keybot single keys..
+    if (len(sequence) == 1 and "base" in self.languages and self.languages["base"] is not None):
+      word = self.languages["base"].word(self.sequence) #check base for any words
+      if (word != ""):
+        return word, "base", self.languages["base"]
     return "", "", None
 
   def tock(self):
@@ -1018,8 +1024,10 @@ class MyKeys:
         #need more complex command structure before it is meaningful to check this.  
         #in most cases, just use A,A to avoid finding new command when we are actually trying to use parameters.
         #not sure if this is useful or not..
+        #this is problematic at the moment.. perhaps useful, but for now ignore..
         if (len(self.sequence[self.startseqno:]) > 1): #dont use single key commands for now
           word, l, la = self.findword(self.sequence[self.startseqno:])
+        word = ""
       if (word != ""):
         found = True
         print(f"&<{l}>{word}\n")

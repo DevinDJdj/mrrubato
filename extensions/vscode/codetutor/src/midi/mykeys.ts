@@ -322,6 +322,7 @@ export class MyKeys {
     }
 
     noteOn(note, velocity, abstime, myTime = 0, lang = "") {
+        console.log("noteOn called with note:", note, "velocity:", velocity, "abstime:", abstime, "myTime:", myTime, "lang:", lang);
         if (lang === ""){
             lang = this.currentlangna;
         }

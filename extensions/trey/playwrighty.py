@@ -32,6 +32,8 @@ import config
 
 logger = logging.getLogger(__name__)
 
+from extensions.trey import chromaz
+
 page_cache = [] # this should include history of pages each time.  
 #array of arrays with {query, page, body, links, title, reader_queue, sim_queue, reader_stop_event}
 bookmarks = [] #list of {url, [total_read, total_read]}
@@ -39,24 +41,33 @@ aliases = {} #url to alias map..
 mybrowser = None
 myplaywright = None
 mycontext = None
+mytranscriber = None
 engine_urls = []
 engine_names = []
 last_link_clicked_time = time.time()
 current_cache = -1 #current cache page we are on.
 video_playing = False
 playback_rate = 1.0
+is_skipping = False
 
 screen_position = (0,0,0,0) #x,y,width,height
 last10 = [] #last 10 bookmark URLs for preloading.
 
-def load(qapp=None):
+def load(qapp=None, transcriber=None):
     """Load the Playwright library and initialize the browser."""
     global mybrowser
     global myplaywright
     global mycontext
     global screen_position
+    global mytranscriber
+    if transcriber is not None:
+        mytranscriber = transcriber
 
     logger.info('Loading Playwright library')
+
+    logger.info('Initializing Chromaz')
+    #chromaz.init_chromaz() #persist=True?  dont need to initialize..
+
     if qapp is not None:
         #connect to signals
         primary_screen = qapp.primaryScreen()
@@ -120,6 +131,7 @@ def get_links(cacheno=-1, text_offset=0):
     """Get link offset from the cached page based on text offset."""
     global current_cache
     ret = []
+    links = []
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
     linkno = 0
@@ -132,8 +144,10 @@ def get_links(cacheno=-1, text_offset=0):
     else:
         logging.warning(f'Cache number {cacheno} out of range')
 
-    for i in range(min(linkno-10, 0), linkno):
-        ret.append(links[i])
+#    for i in range(min(linkno-10, 0), linkno):
+#        ret.append(links[i])
+    #just pass entire list to selector..
+    ret = links[:]
     return ret
 
 #text_offset is how far into the text we are.  link_offset is which link to click relative to that we want to click.
@@ -161,7 +175,7 @@ def get_link_number(cacheno=-1, text_offset=0, link_offset=0):
 #        while (linkno < len(links)-1 and (links[linkno]['href'].startswith(url + "#") or links[linkno]['href'].startswith('#'))):
             #for now skip internal links.  
             #really want to jump to this text location..
-#            linkno += 1            
+#        linkno += 1            
         return linkno
     else:
         logging.warning(f'Cache number {cacheno} out of range')
@@ -176,6 +190,32 @@ def is_internal_link(linkno, cacheno=-1):
         return True
     else:
         return False
+
+
+def get_current_offset(url, cacheno):
+    if cacheno > -1 and cacheno < len(page_cache):
+        if url in page_cache[cacheno]['current_offset']:
+            return page_cache[cacheno]['current_offset'][url]
+        else:
+            return get_bookmark(url, cacheno)
+    return 0
+
+def open_link(link=''):
+    a = read_page(link) #need to get content for this link and read it. 
+    #this should open up the page, then we can read aloud if we want..
+    if (isinstance(a, tuple)):
+      from extensions.trey.trey import pause_reader, resume_reader, stop_audio, speak
+      pause_reader()
+      body_text, link_data, page, cacheno = a
+      lang = detect_language(cacheno)
+      #need better in page location management..
+      #should be updated if location included in link
+      total_read = get_current_offset(page.url, cacheno)
+      alt_text = page_cache[cacheno]['alt_text']
+      q2, q3, stop_event = speak(body_text, link_data, alt_text, total_read, lang, cacheno) #add offset to skip until where we were.)
+      set_reader_queue(q2, q3, stop_event, cacheno)
+      resume_reader()
+
 
 def click_link(cacheno, text_offset, link_offset=0, open_new_tab=False):
 
@@ -201,6 +241,7 @@ def click_link(cacheno, text_offset, link_offset=0, open_new_tab=False):
         if (is_internal_link(linkno, cacheno)):
             #find href and return offset of this text..
             logger.info(f'Link {linkno} is an internal link, jumping to it in page')
+            logger.info(f'Internal URL: {links[linkno]["href"]}')
             id = links[linkno]['href'].split('#')[-1]
             internal_info = page.locator(f"#{id}")
             lines = page_info['body'].split('\n')
@@ -299,9 +340,25 @@ def transcribe_bookmark(url, cacheno=-1, transcriber=None, name="hotkeys", remov
             alias = get_alias(url)   
 
             transcriber.write(name, "Add Bookmark", {
-            'URL': url,'ALIAS': alias, 'TOTAL_READ': total_read,':': total_read, 'BODY_LENGTH': body_length,'TEXT': text, '&&': text, 'VIDEO_NO': video_no, 'VIDEO_POS': video_pos
+            'URL': url,'ALIAS': alias, 'TOTAL_READ': total_read,':': total_read, 'BODY_LENGTH': body_length,'TEXT': text, '&&': text, 'VIDEO_NO': video_no, 'VIDEO_POS': video_pos, 
+            '**': transcriber.current_topic, '***': transcriber.current_book
             })  
 
+
+
+def get_bookmarks(url, cacheno=-1):
+    global bookmarks
+    url = get_unique_url(url)
+    logger.info(f"Getting Bookmarks for {url}")
+    found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
+    if (found_item is not None):
+        return found_item['total_read']
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (page_cache[cacheno]['current_offset'] is not None and url in page_cache[cacheno]['current_offset']):
+        return [ page_cache[cacheno]['current_offset'][url] ]
+    
+    return []
 
 
 def get_bookmark(url, cacheno=-1):
@@ -337,7 +394,7 @@ def remove_bookmark_at_index(index):
 def remove_bookmark(url):
     global bookmarks
     url = get_unique_url(url)
-    logger.info(f"Removing bookmark for {url}")
+#    logger.info(f"Removing bookmark for {url}")
     found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
     if (found_item is not None):
         bookmarks.remove(found_item)
@@ -347,7 +404,7 @@ def remove_bookmark(url):
 def add_bookmark(url, total_read, text="", video_pos=-1):
     global bookmarks
     url = get_unique_url(url)
-    logger.info(f'Adding bookmark for {url} at offset {total_read} from {len(bookmarks)} bookmarks')
+#    logger.info(f'Adding bookmark for {url} at offset {total_read} from {len(bookmarks)} bookmarks')
     found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
     body_length = page_cache[current_cache]['length'] if current_cache >=0 and current_cache < len(page_cache) else 0
     if (found_item is not None): 
@@ -436,9 +493,12 @@ def pnext(text, cacheno=-1, direction = 1):
         if (locator.count() == 0):
             boo = 1
         else:
-            locator.scroll_into_view_if_needed()
-            logger.info(f'Jumping to text: {ftext} at offset {positions[current_index]}')
-            print(f"Jumped to text: {ftext} at offset {positions[current_index]}")
+            try:
+                locator.scroll_into_view_if_needed()
+                logger.info(f'Jumping to text: {ftext} at offset {positions[current_index]}')
+                print(f"Jumped to text: {ftext} at offset {positions[current_index]}")
+            except Exception as e:
+                logger.error(f"Error scrolling to text: {e}")
         return positions[current_index]
     return -1
 
@@ -499,9 +559,13 @@ def find_last(link_offset=1, cacheno=-1, text_offset=-1):
             if linkno < len(links) and linkno >= 0:
                 link = links[linkno]
                 #jump to this link in page.  
-                page.locator("text='" + link['text'] + "'").scroll_into_view_if_needed()
-                logging.info(f'Jumping to link: {link['text']} {link['offset']} \n#{link['href']}')
-                return 0
+                try:
+                    page.locator("text='" + link['text'] + "'").scroll_into_view_if_needed()
+                    logging.info(f'Jumping to link: {link['text']} {link['offset']} \n#{link['href']}')
+                    return 0
+                except Exception as e:
+                    logging.error(f"Error scrolling to link: {e}")
+                    return -1
     return -1
 
 def go_back(num=1, cacheno=-1):
@@ -535,6 +599,23 @@ def go_back(num=1, cacheno=-1):
     else:
         logging.warning(f'No valid current cache to go back in')
         return False
+
+
+def thread_load_last10():
+    for url in last10:
+        read_page(url) #preload last 10 bookmarks.            
+        try: 
+            b = get_bookmark(url)
+            if (b > 0 and b < len(page_cache[0]['body'])):
+                temptext = page_cache[0]['body'][b:b+40]
+                select_pre_text_range(page_cache[0]['page'], "*", temptext) #use 40 char for now
+
+            #wait
+            time.sleep(0.5)  #wait a bit need better solution..
+            pause_video() #pause any videos on these pages.
+            #but dont read..
+        except Exception as e:
+            logger.error(f'!!load last 10 error {url}\n!!{e}')
 
 def open_browser():
     global mybrowser
@@ -570,12 +651,16 @@ def open_browser():
         #load last 10
         logger.info(f'Preloading last 10 bookmark URLs: {last10}')
         print(f'Last 10 bookmark URLs: {last10}')   
-        for url in last10:
-            read_page(url) #preload last 10 bookmarks.            
-            #wait
-            time.sleep(0.5)  #wait a bit need better solution..
-            pause_video() #pause any videos on these pages.
-            #but dont read..
+        #cant use thread, bc of playwright's sync context
+        thread_load_last10()
+        #thread = threading.Thread(target=thread_load_last10)
+        #thread.start()
+        #for url in last10:
+        #    read_page(url) #preload last 10 bookmarks.            
+        #    #wait
+        #    time.sleep(0.5)  #wait a bit need better solution..
+        #    pause_video() #pause any videos on these pages.
+        #    #but dont read..
 
 #        async with Stealth().use_async(async_playwright()) as p:
 #            browser_type = p.chromium
@@ -585,7 +670,7 @@ def open_browser():
 
 def save_screenshot(cacheno=-1, lang="video"):
     page = get_ppage(cacheno)
-    now = datetime.now()
+    now = datetime.datetime.now()
     folder = f'../transcripts/{lang}/' 
     fname = f'{now.strftime('%Y%m%d_%H%M%S')}.png'
     if (page is not None):
@@ -681,10 +766,15 @@ def get_ppage(cacheno=-1, activate=True): #get playwright page from cacheno
         if mycontext is None:
             mycontext = browser     #browser.new_context()
         all_tabs: list[Page] = mycontext.pages
+        all_tabs.reverse()
+        orig = all_tabs[current_cache] if len(all_tabs) > current_cache else None
         if (cacheno > -1 and len(all_tabs) > cacheno):
             page = all_tabs[cacheno]
         else:   
             page = mycontext.new_page()
+            if (orig):
+                orig.bring_to_front()
+                #jump to page location while waiting..
             if (len(page_cache) == 0):
                 mycontext.pages[0].close() #close the default blank page if we are creating a new one.
             
@@ -787,6 +877,63 @@ def skip_video(cacheno=-1, seconds=0, multiplier=1):
     }""", [seconds, multiplier])
     return 0
 
+
+def get_feedback_offset(cacheno=-1):
+    pos = get_video_position(cacheno)
+    length = get_video_length(cacheno)
+    if (pos >= 0 and length > 0):
+        return pos, length
+
+    total_read = update_page_offset()
+
+    length = get_page_length()
+    return total_read/10, length/10 #convert to seconds, assuming 10 chars per second for easy calculation
+
+
+    
+
+def get_video_length(cacheno=-1, videono=0):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+
+    #more complex with multiple video controls..
+    length = page.evaluate("""([video_no]) => {
+        const video = document.querySelector('video');
+        if (video) {
+            return video.duration;
+        }
+        return -1;
+    }""", [videono])
+    return length
+
+def get_video_position(cacheno=-1, videono=0):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+
+    #more complex with multiple video controls..
+    secs = page.evaluate("""([video_no]) => {
+        var timeInSeconds = 0;
+        const video = document.querySelector('video');
+        if (video) {
+            // Get the current time in seconds
+            return video.currentTime;
+                
+        }
+        return -1;
+    }""", [videono])
+
+    return secs
+
+
+
 def pause_video(cacheno=-1, transcriber=None):
     global current_cache
     global video_playing
@@ -798,39 +945,35 @@ def pause_video(cacheno=-1, transcriber=None):
     page = page_cache[cacheno]['page']
 
     #more complex with multiple video controls..
-    page.evaluate("""() => {
-        const video = document.querySelector('video');
-        if (video) {
-            video.pause();
-        }
-    }""")
-    video_playing = False
-
-    url = page.url
-    url = get_unique_url(url)
-
-    if (transcriber is not None): #only transcribe if user pauses..
-        found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
-        video_no = found_item['video_no'] if found_item is not None and 'video_no' in found_item else 0
-        secs = page.evaluate("""([video_no]) => {
-            var timeInSeconds = 0;
+    try:
+        page.evaluate("""() => {
             const video = document.querySelector('video');
             if (video) {
-                // Get the current time in seconds
-                timeInSeconds = video.currentTime;
-                    
+                video.pause();
             }
-            return timeInSeconds;
-        }""", [video_no])
+        }""")
+        video_playing = False
 
+        url = page.url
+        url = get_unique_url(url)
 
-        if (found_item is not None):
-    #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
-            found_item['video_pos'] = round(secs) # Store the actual video position
-        else:
-            found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
-            bookmarks.insert(0, found_item)
-        transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
+        if (transcriber is not None): #only transcribe if user pauses..
+
+            found_item = next(filter(lambda item: item.get("url") == url, bookmarks), None)
+            video_no = found_item['video_no'] if found_item is not None and 'video_no' in found_item else 0
+            secs = get_video_position(cacheno, video_no)
+
+            if (secs >= 0):
+                if (found_item is not None):
+            #        found_item['video_no'] = 0 #for now just support one video per page, but could potentially extend to multiple.
+                    found_item['video_pos'] = round(secs) # Store the actual video position
+                else:
+                    found_item = {'url': url, 'total_read': [0], 'length': 0, 'text': [""], 'video_no': video_no, 'video_pos': round(secs)}
+                    bookmarks.insert(0, found_item)
+                transcribe_bookmark(url, cacheno, transcriber, "hotkeys")
+    except Exception as e:
+        logger.error(f"Error pausing video: {e}")
+
     return 0
 
 
@@ -1008,10 +1151,14 @@ def get_page_details(page):
                 #print("Link with missing text or href")
                 link['offset'] = -1
         #sort by offset.  
+        link_data = [link for link in link_data if link.get('offset', -1) != -1]
         link_data.sort(key=lambda x: x.get('offset'))
         #print(link_data)
         logger.info(f'Got page details with {len(body_text)} characters and {len(link_data)} links')
         logger.info(f'Found offsets for {offset_found} links, could not find offsets for {offset_notfound} links')
+
+        #combine_lines
+        body_text = combine_lines(body_text)
         body_text = '$$TITLE=' + page.title() + '\n' + body_text
 
 
@@ -1022,7 +1169,36 @@ def get_page_details(page):
         return body_text, link_data, alt_text_data
 
 
-
+def combine_lines(body_text):
+    lines = body_text.splitlines()
+    maxlen = max(len(line) for line in lines) if lines else 0
+    logger.info(f"Max line length: {maxlen}")
+    logger.info(f"Total number of lines: {len(lines)}")
+    combined_lines = []
+    current = ""
+    if (maxlen <= 250):
+        for line in lines:
+            #handle archive.org style line breaks with '¬' character
+            current = current.rstrip()  # Remove trailing whitespace
+            if current.endswith('¬'):
+                current = current[:-1]  # Remove the '¬' character
+            else: 
+                current += " "  
+            current += line
+            if (line.strip() == ""):
+                combined_lines.append(current)
+                current = ""
+            elif (len(current) > 700 and line.strip().endswith(('.', '!', '?'))):
+                combined_lines.append(current)
+                current = ""
+            elif (len(current) > 1000):
+                combined_lines.append(current)
+                current = ""
+        if current:
+            combined_lines.append(current)
+        logger.info(f"Combined lines: {len(combined_lines)}")
+        return '\n'.join(combined_lines)
+    return body_text
 
 def browser_disconnected_handler(cacheno):
     logger.info(f"Browser disconnected")
@@ -1035,7 +1211,7 @@ def console_handler(cacheno):
     def log_console_message(msg):
         page = get_ppage(cacheno, False)
         print(f"#{page.title()}\n{msg.type.ljust(7, ' ')}:\t{msg.text}")
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.f")[:-3]
+        timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.f")[:-3]
         log_line = f"[{timestamp}] [{msg.type.upper()}] {msg.text}\n"
         with open(f"./temp/{cacheno}/console.log", "a", encoding="utf-8") as f:
             f.write(log_line)
@@ -1092,6 +1268,9 @@ def get_scroll_amount(cacheno, total_read):
 
 def select_pre_text_range(page, pre_selector, search_string):
     # 3. Use evaluate to find, select, and scroll to it via JavaScript
+    #only do this if we are not in a skip state, otherwise we will lose our selection.
+    if is_skipping:
+        return False
     page.evaluate("""
         ({selector, text}) => {
             //const element = document.querySelector(selector);
@@ -1099,21 +1278,47 @@ def select_pre_text_range(page, pre_selector, search_string):
             
             // Clear any existing selections
             const selection = window.getSelection();
+
+            // 1. Save all current selection ranges
+            const savedRanges = [];
+            for (let i = 0; i < selection.rangeCount; i++) {
+                savedRanges.push(selection.getRangeAt(i).cloneRange());
+            }            
+
             selection.removeAllRanges();
             
             // Use the browser's built-in window.find to locate, highlight, and scroll
             // parameters: (string, caseSensitive, backwards, wrapAround, wholeWord, searchInFrames, showDialog)
             const found = window.find(text, false, false, true, false, false, false);
             
+
+            // 3. If it fails, restore the previous selection
+            if (!found) {
+                selection.removeAllRanges();
+                for (const range of savedRanges) {
+                    selection.addRange(range);
+                }
+            }
             return found;
+
         }
     """, {"selector": pre_selector, "text": search_string})
+
+def get_page_length(cacheno=-1):
+    global current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        cacheno = current_cache
+    if (cacheno < 0 or cacheno >= len(page_cache)):
+        return -1
+    page = page_cache[cacheno]['page']
+    return len(page_cache[cacheno]['body'])
+
 
 def update_page_offset(cacheno=-1, total_read=0):
     if (last_link_clicked_time is not None and time.time() - last_link_clicked_time < 1):
         #if we have clicked a link in the last second, we may be in the process of navigating to a new page, so skip updating the offset for now to avoid conflicts.
         return -1
-    global current_cache
+    global current_cache, video_playing
 
     if (cacheno < 0 or cacheno >= len(page_cache)):
         cacheno = current_cache
@@ -1121,6 +1326,11 @@ def update_page_offset(cacheno=-1, total_read=0):
         return total_read
     q2 = page_cache[cacheno]['reader_queue']
     url = page_cache[cacheno]['page'].url
+
+
+
+
+        
 #    print("Updating page offset for URL:", url)
     while (q2 is not None and not q2.empty()):
         total_read = q2.get() #get current link number.  
@@ -1165,12 +1375,15 @@ def update_page_offset(cacheno=-1, total_read=0):
                         if current_locator is not None:
                             current_locator['locator'].evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.05)'")
 
-                        locator.scroll_into_view_if_needed()
-                        box = locator.bounding_box()
-                        if (box and box['y'] < 200): #gone too far up..stay near center..
-                            page_cache[cacheno]['page'].evaluate("window.scrollBy(0, -200)")
-                        elif (box and box['y'] > 600 and box['height'] < 400): #gone too far down..stay near center..
-                            page_cache[cacheno]['page'].evaluate("window.scrollBy(0, 200)")
+                        try:
+                            locator.scroll_into_view_if_needed()
+                            box = locator.bounding_box()
+                            if (box and box['y'] < 200): #gone too far up..stay near center..
+                                page_cache[cacheno]['page'].evaluate("window.scrollBy(0, -200)")
+                            elif (box and box['y'] > 600 and box['height'] < 400): #gone too far down..stay near center..
+                                page_cache[cacheno]['page'].evaluate("window.scrollBy(0, 200)")
+                        except Exception as e:
+                            logging.error(f"Error scrolling locator into view: {e}")
                         page_cache[cacheno]['current_locator'] = {'inner_html': locator.inner_html(), 'text': locator.text_content(), 'locator': locator, 'total_read': total_read}
                         locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
                         page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)         
@@ -1193,9 +1406,12 @@ def update_page_offset(cacheno=-1, total_read=0):
     #                    logging.info(f'Locator text matches current locator text: {locator.text_content()}')
                 elif (locator.count() > 1):
                     logging.info(f'---{locator.first.text_content()[:50]}')
-                    locator.first.scroll_into_view_if_needed()
-                    locator.first.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
-                    page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                            
+                    try:
+                        locator.first.scroll_into_view_if_needed()
+                        locator.first.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.1)'")
+                        page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                            
+                    except Exception as e:
+                        logging.error(f"Error scrolling first locator into view: {e}")
 
                 else: #assume we have moved some since last 
                     #cant highlight <pre> component, pretty rough https://archive.org/stream
@@ -1203,7 +1419,9 @@ def update_page_offset(cacheno=-1, total_read=0):
 #                    scrollbyamount = get_scroll_amount(cacheno, total_read)
 #                    logger.info(f'Scroll {scrollbyamount} for text: {temptext[:50]}')
 #                    page_cache[cacheno]['page'].evaluate(f"window.scrollBy(0, {scrollbyamount})")
-                    select_pre_text_range(page_cache[cacheno]['page'], "*", temptext[:50])
+                    
+                    select_pre_text_range(page_cache[cacheno]['page'], "*", temptext[:40]) #use 40 char for now
+
             except Exception as e:
                 logging.error(f'Error locating text: {temptext} - {e}')
 
@@ -1225,10 +1443,13 @@ def update_page_offset(cacheno=-1, total_read=0):
                         locator = page.get_by_role("link", name=link['text'])
                         if (locator.count() == 1):
 #                            locator.highlight()
-                            locator.scroll_into_view_if_needed()
-                            logging.info(f'---{locator.text_content()[:50]}')
-                            locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.3)'")
-                            page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                                    
+                            try:
+                                locator.scroll_into_view_if_needed()
+                                logging.info(f'---{locator.text_content()[:50]}')
+                                locator.evaluate("el => el.style.backgroundColor = 'rgba(0, 0, 0, 0.3)'")
+                                page_cache[cacheno]['last_line'] = get_line(cacheno, total_read)                                                    
+                            except Exception as e:
+                                logging.error(f"Error scrolling to link: {e}")
                         if (linkno > 0):
                             plink = links[linkno-1]
                             locator = page.get_by_role("link", name=plink['text'])
@@ -1375,10 +1596,11 @@ def get_alias_url(url):
     aliasurl = [x.strip() for x in url.split('|')]
     alias = aliasurl[0] if len(aliasurl) > 1 else ""
     url = aliasurl[-1]
-    return alias, url
+    return alias, url, int(loc)
 
 def read_page(url, cacheno=-1):
     global current_cache
+    global mytranscriber
     """Search the web for a query using Playwright."""
     #fix relative URLs.  
     # Implement the web search logic here
@@ -1387,15 +1609,20 @@ def read_page(url, cacheno=-1):
 #    if (cacheno < 0 or cacheno >= len(page_cache)):
 #        cacheno = current_cache
 #check for existing.  
+    loc = 0
     if (url !=''):
         #adding some info to get in same line.. not too elegant.
-        alias, url = get_alias_url(url)
+        alias, url, loc = get_alias_url(url)
+
         if (alias != ""):
             add_alias(url, alias)
         found_item = next((item for item in page_cache if item.get('url') == url), None)
         if found_item is not None and found_item.get('timestamp', 0) + 3600 > time.time(): #cache for 1 hour for now.
             logging.info(f'#{url}\nURL already in cache and valid, returning cached page')
             cacheno = page_cache.index(found_item)
+            if (loc > 0):
+                page_cache[cacheno]['current_offset'][url] = loc
+                logging.info(f"Set page offset to {loc}")
             activate_tab(cacheno)
             return found_item['body'], found_item['links'], found_item['page'], page_cache.index(found_item)
         elif found_item is not None:
@@ -1420,13 +1647,17 @@ def read_page(url, cacheno=-1):
 
     if (url != ''):
         try:
-            page.goto(url, wait_until="domcontentloaded")
+            res = page.goto(url, wait_until="domcontentloaded")
+            if (res and not res.ok):
+                logging.warning(f'Failed to navigate to URL: {url}')
         except Exception as e:
             logging.error(f'Error navigating to URL: {url} - {e}')
             return "", [], page, cacheno
     orig_url = page.url
     logging.info(f'Page loaded: {page.url}')
     body_text, link_data, alt_text_data = get_page_details(page)
+
+    page.bring_to_front() #only after loaded..
 #        await page.close()
 #        await browser.close()
 
@@ -1449,6 +1680,9 @@ def read_page(url, cacheno=-1):
         page_cache[cacheno]['current_offset'][page.url] = get_bookmark(page.url)
         logging.info(f"Got Bookmark {page_cache[cacheno]['current_offset'][page.url]}")
 
+    if (loc > 0):
+        page_cache[cacheno]['current_offset'][url] = loc
+        logging.info(f"Set page offset to {loc}")
 
     page_cache[cacheno]['page'].bring_to_front()
     logging.info(f'Cached page {cacheno} for URL: {url}')
@@ -1464,6 +1698,12 @@ def read_page(url, cacheno=-1):
     trans = get_video_transcript(cacheno)
     page_cache[cacheno]['video_transcript'] = trans
 
+#    mytranscriber.add_page(body_text, page.url) #read book?  
+    #try separate handling for temporary data..
+    #need lang handling here..
+    chromaz.add_data(mytranscriber.current_topic, body_text, page.url)
+    chromaz.add_data(mytranscriber.current_book, body_text, page.url)
+    
     return body_text, link_data, page, cacheno
 
 def handle_page_error(exc):

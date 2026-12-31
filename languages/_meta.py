@@ -34,53 +34,85 @@ def get_double_clicks(sequence=[]):
   return dc
 
 class selector:
-  def __init__(self, array, currentindex = 0):
+  def __init__(self, array, currentindex = 0, reverse=True):
     self.array = array
     self.currentindex = currentindex
+    if (self.currentindex < 0):
+      self.currentindex = 0
+    if (self.currentindex >= len(self.array)):
+      self.currentindex = len(self.array) - 1
     self.browseindex = 0
     self.selected = 0
     self.lastkey = 0
+    self.reverse = reverse
+#    if (self.reverse):
+#      self.currentindex = len(self.array) - 1 - self.currentindex
 
   def preselect(self, selected):
+    tempselected = selected
     if (self.lastkey == selected):
-      self.selected += selected #allow to move up down selection array..
-      if (self.selected + self.currentindex < 0):
+      #allow to jump to end by using _META or _META+24, assuming mid = 0 selection
+      #12, 11, -11, -12 are special jump keys for long lists assume lists are not > 1000 for now, so no need for further jumping..
+      if (selected == -11):
+        #jump by 10%
+        tempselected = -int(len(self.array) * 0.1)
+      if (selected == 11):
+        #jump by 10%
+        tempselected = int(len(self.array) * 0.1)
+      if (self.reverse):
+        tempselected = -tempselected
+
+      self.selected += tempselected
+      if (self.selected + self.currentindex < 0 or selected == -12):
         self.selected = -self.currentindex
-      elif (self.selected + self.currentindex >= len(self.array)):
+      elif (self.selected + self.currentindex >= len(self.array) or selected == 12):
         self.selected = len(self.array) - 1 - self.currentindex
+
       #return immediately here..
       return self.array[self.currentindex + self.selected]
     self.lastkey = selected
 
-    if (selected + self.selected + self.currentindex < 0):
-      selected = -(self.currentindex+self.selected)
-    elif (selected + self.selected + self.currentindex >= len(self.array)):
-      selected = len(self.array) - 1 - (self.currentindex + self.selected)
-    return self.array[self.currentindex + self.selected+selected] if (self.array and len(self.array) > 0) else None
+    if (self.reverse):
+      tempselected = -tempselected
+
+    if (tempselected + self.selected + self.currentindex < 0):
+      tempselected = -(self.currentindex+self.selected)
+    elif (tempselected + self.selected + self.currentindex >= len(self.array)):
+      tempselected = len(self.array) - 1 - (self.currentindex + self.selected)
+    return self.array[self.currentindex + self.selected+tempselected] if (self.array and len(self.array) > 0) else None
 
   def select(self, selected=None):
     if (selected is not None):
       ret = self.preselect(selected) #should be second call 
     else:
-      logger.info(f'{self.currentindex + self.selected} in {self.array}')
+      logger.info(f'{self.currentindex} + {self.selected} in {self.array}')
       ret = self.array[self.currentindex + self.selected] if (self.array and len(self.array) > 0) else None
+    logger.info(f'Selected: {self.selected}, Current index: {self.currentindex}\n{ret}')
     self.currentindex += self.selected
+
     self.selected = 0
     return ret
 
   def get_visible(self):
-    last15 = self.array[max(0, self.currentindex+self.selected-11):min(self.currentindex+self.selected+13, len(self.array))]
-    last15.reverse()
+    if (self.reverse):
+      last15 = self.array[max(0, self.currentindex+self.selected-11):min(self.currentindex+self.selected+13, len(self.array))]
+      last15.reverse()
+    else:
+      last15 = self.array[max(0, self.currentindex+self.selected-12):min(self.currentindex+self.selected+12, len(self.array))]
     return last15
 
   def get_vars(self, vars, entry='**'):
     start = 0
     if len(self.array) < 12:
       start = 12 - len(self.array) + self.currentindex + 1
-      vars['idx'] = self.currentindex
-      vars[':'] = self.currentindex
-    else:
-      vars['idx'] = self.currentindex
+#    elif (self.currentindex < 12):
+#      start = 12 - self.currentindex
+    vars['idx'] = self.currentindex
+    vars[':'] = self.currentindex
+
+
+    vars['start'] = start
+    vars['len'] = len(self.array)
     for i, l in enumerate(self.get_visible()):
       n = i + start
       if (isinstance(l, dict) and entry in l):
@@ -93,6 +125,11 @@ class selector:
             vars[f'{n}'] += f' {cmd} {text}'
         else: #topic instance
           vars[f'{n}'] = l[entry]
+          if (entry == '**' and '&&' in l and isinstance(l['&&'], str)):
+            vars[f'&{n}'] = f'{l["&&"]}'
+          elif (entry == '**' and '&&' in l and isinstance(l['&&'], list) and len(l['&&']) > 0):
+            #book entry we assume..
+            vars[f'&{n}'] = f'{l["&&"][len(l["&&"])-1]["_"]}:{l["&&"][len(l["&&"])-1]["&&"]}' #just last CMD for this book now..
       else:
         vars[f'{n}'] = l
 #          vars[f'href{i}'] = l['href']
@@ -201,7 +238,7 @@ class _meta:
   def load_book_aliases(self, ext_links):
     num_aliases = 0
     for link in ext_links:
-      alias, url = playwrighty.get_alias_url(link['&&'])
+      alias, url, loc = playwrighty.get_alias_url(link['&&'])
       if (alias != "" and url != ""):
         playwrighty.add_alias(url, alias)
         num_aliases += 1
@@ -537,14 +574,23 @@ class _meta:
   def tick(self, sequence=[]):
     logger.info(f"> Tick {sequence}")
 #    t = self.timewindow.tick(self.speed)
-    self.set_qr("Tick", {'TIME': self.timewindow.getTime(), 'SPEED': self.speed})
+    vars = {'TIME': self.timewindow.getTime(), 'SPEED': self.speed}
+    if (len(sequence) > 0):
+      vars['SEQ'] = sequence
+      vars['RUN'] = "True"
+
+    self.set_qr("Tick", vars)
     return 0
 
 
   def tock(self, sequence=[]):
     logger.info(f"> Tock {sequence}")
 #    t = self.timewindow.tick(-self.speed)
-    self.set_qr("Tock", {'TIME': self.timewindow.getTime(), 'SPEED': -self.speed})
+    vars = {'TIME': self.timewindow.getTime(), 'SPEED': -self.speed}
+    if (len(sequence) > 0):
+      vars['SEQ'] = sequence
+      vars['RUN'] = "True"
+    self.set_qr("Tock", vars)
     return 0
 
   def set_speed(self, sequence=[]):
@@ -796,7 +842,7 @@ class _meta:
     if (len(sequence) > 0):
       if (sequence[-1] == self.keybot): #dont adjust if keybot, 
         return 1 
-      selected = self.mid - sequence[-1] 
+      selected = sequence[-1] - self.mid 
       dcs = get_double_clicks(sequence)
       if (len(sequence) > 1):
         if (len(dcs) > 0 and _BOOK in dcs):
@@ -846,7 +892,7 @@ class _meta:
   def select_topic(self, sequence=[]):
     selected = 0
     if (len(sequence) > 0):
-      selected = self.mid - sequence[-1]
+      selected = sequence[-1] - self.mid
       dcs = get_double_clicks(sequence)
       if (len(sequence) > 1):
         if (len(dcs) > 0 and _BOOK in dcs):
@@ -861,6 +907,7 @@ class _meta:
 
     if (self.selectedtopic and (len(self.topichistory) < 1 or self.selectedtopic['**'] != self.topichistory[-1]['**'] or self.selectedtopic['..'] != self.topichistory[-1]['..'])):
       self.topichistory.insert(0, self.selectedtopic)
+      self.transcriber.topichistory.insert(0, self.selectedtopic)
 
     cmds, ctxt = self.get_context(self.selectedtopic['**'], -1, 5) #get context for topic
     supp_cmds,supp_ctxt = self.get_supp_context(cmds)
@@ -1005,11 +1052,13 @@ class _meta:
     newidx = self.selectedbookindex
 
     mybook = self.bookselector.select() #get current..
+    selected = 0
     if (len(sequence) > 0):
       if (sequence[-1] == self.keybot): #dont adjust if keybot, 
         return 1
-      newidx = self.adjust_book_index(self.mid-sequence[-1])
-      mybook = self.bookselector.preselect(self.mid-sequence[-1])
+      selected = sequence[-1] - self.mid
+      newidx = self.adjust_book_index(-selected)
+      mybook = self.bookselector.preselect(selected)
     logger.info(f"{newidx}")
     logger.info(f"--{self.bookarray[newidx]['**']}")
     logger.info(f"--{mybook['**']}")
@@ -1017,9 +1066,6 @@ class _meta:
     #should make this more general.. send last ten links
 
 
-#    last15 = self.bookarray[max(0, self.selectedbookindex-11):min(self.selectedbookindex+13, len(self.bookarray))]
-    last15 = self.bookselector.get_visible()
-    last15.reverse() #reverse to match with Future:Past order in display.. [48 - 68]
     #does this match up with keys?  
     vars = {}
 #    vars['book'] = self.bookarray[newidx]['**']
@@ -1029,19 +1075,6 @@ class _meta:
     vars['context'] = ctxt.replace('\n', '<br>')
 
     self.bookselector.get_vars(vars)
-    """
-    start = 0
-    if len(self.bookarray) < 12:
-      start = 12 - len(self.bookarray) + self.selectedbookindex + 1
-      vars['idx'] = self.selectedbookindex
-      vars[':'] = self.selectedbookindex
-    else:
-      vars['idx'] = self.selectedbookindex
-    for i, l in enumerate(last15):
-      n = i + start
-      vars[f'{n}'] = l['**']
-#          vars[f'href{i}'] = l['href']
-    """
 
     self.set_qr(self.func, vars)
 
@@ -1054,15 +1087,17 @@ class _meta:
   def select_book(self, sequence=[]):
     selected = 0
     if (len(sequence) > 0):
-      selected = self.mid - sequence[-1]
-    self.selectedbookindex = self.adjust_book_index(selected)    
+      selected = sequence[-1] - self.mid
+    self.selectedbookindex = self.adjust_book_index(-selected)    
     logger.info(f"Selected Book: {self.selectedbookindex}")
 #    self.selectedbook = self.bookarray[self.selectedbookindex] if self.selectedbookindex < len(self.bookarray) else None
+    #should already be in preselect..
     self.selectedbook = self.bookselector.select(selected)
     #set transcriber selected book for further writing..
     self.transcriber.current_book = self.selectedbook['**'] if self.selectedbook is not None else self.transcriber.current_book
     if (len(self.bookhistory) < 1 or self.selectedbook != self.bookhistory[-1]):
       self.bookhistory.insert(0, self.selectedbook)
+      self.transcriber.bookhistory.insert(0, self.selectedbook)
 
 #    ctxt = self.get_book_context(self.bookarray[self.selectedbookindex]['**'], 5) #get context for book
     ctxt = self.get_book_context(self.selectedbook['**'], 5) if self.selectedbook is not None else "" #get context for book

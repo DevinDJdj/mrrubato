@@ -68,9 +68,11 @@ model_checkpoints/*
 speechvenv/*
 treyenv/*
 volleyenv/*
+genenv/*
 
 *.ctxt
 *.ctx
 *.vtt
 .venv/*
 trainenv/*
+my_chroma_db/*

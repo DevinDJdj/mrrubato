@@ -5,7 +5,7 @@ import * as tokenizer from './tokenizer'; // Import the Token interface
 import * as  Worker from './worker'; // Import the Worker class
 import * as fs from 'fs';
 import * as Book from './book';
-import ollama from 'ollama';
+import { Ollama } from 'ollama';
 import { request } from 'https';
 
 

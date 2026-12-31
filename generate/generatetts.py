@@ -135,8 +135,9 @@ def generate_line(text, idx, voice, vol, speed, cacheno=-1, engine='kokoro-tts',
         return sound_file
     
     suc = speech.speak(lesc, sound_file, voice, vol, speed, engine, lang)
-    if (suc != "" and random.random() < 0.1):
-        print(f"saved {sound_file}...")
+    if (suc != ""):
+        if (random.random() < 0.1):
+            print(f"saved {sound_file}...")
     else:
         print(f"Error generating TTS for line {idx} with {engine}. ")
     return suc
@@ -214,19 +215,15 @@ if (__name__ == "__main__"):
             continue
         l = lines[idx]
         combined = False
-        if (len(l) > 10 or len(temptext) > 20):
-            if (temptext != ""):
-                combined = True
-                l = temptext + " " + l
-                temptext = ""
-                generate_line(l, idx, args.voice, args.vol, args.speed, args.cacheno, args.engine, combined, lang)    
-                total_generated += 1
-                time.sleep(1+len(l)/60) #wait a bit to avoid overloading the TTS engine.  Speed is roughly 10-30 chars/sec
-                if (random.random() < 0.2 and check_active(args.cacheno) == False):
-                    print(f"Stopping TTS generation as no longer active.")
-                    break
-                if (total_generated >= args.numlines):
-                    break
+        #fix line length after playwrighty read..
+        generate_line(l, idx, args.voice, args.vol, args.speed, args.cacheno, args.engine, combined, lang)    
+        total_generated += 1
+        time.sleep(1+len(l)/60) #wait a bit to avoid overloading the TTS engine.  Speed is roughly 10-30 chars/sec
+        if (random.random() < 0.2 and check_active(args.cacheno) == False):
+            print(f"Stopping TTS generation as no longer active.")
+            break
+        if (total_generated >= args.numlines):
+            break
         else:
             temptext += " " + l
     print("Starting on skipped lines...")
@@ -234,19 +231,14 @@ if (__name__ == "__main__"):
     for (idx, l) in enumerate(lines[:args.skip]):
         l = lines[idx]
         combined = False
-        if (len(l) > 10 or len(temptext) > 20):            
-            if (temptext != ""):
-                combined = True
-                l = temptext + " " + l
-                temptext = ""
-            generate_line(l, idx, args.voice, args.vol, args.speed, args.cacheno, args.engine, combined, lang)    
-            total_generated += 1
-            time.sleep(1+len(l)/60) #wait a bit to avoid overloading the TTS engine.  Speed is roughly 10-30 chars/sec
-            if (random.random() < 0.2 and check_active(args.cacheno) == False):
-                print(f"Stopping TTS generation as no longer active.")
-                break
-            if (total_generated >= args.numlines):
-                break
+        generate_line(l, idx, args.voice, args.vol, args.speed, args.cacheno, args.engine, combined, lang)    
+        total_generated += 1
+        time.sleep(1+len(l)/60) #wait a bit to avoid overloading the TTS engine.  Speed is roughly 10-30 chars/sec
+        if (random.random() < 0.2 and check_active(args.cacheno) == False):
+            print(f"Stopping TTS generation as no longer active.")
+            break
+        if (total_generated >= args.numlines):
+            break
         else:
             temptext += " " + l 
     print(f"TTS generation complete. Total lines generated: {total_generated}")

@@ -13,7 +13,8 @@ let myStatusBarItem: vscode.StatusBarItem;
 
 export let recentTabs = [];
 
-
+let prevCompletions = [];
+let prevk = '';
 import * as midiin from './midi/midi-in';
 import * as tree from './midi/tree';
 import { currenttopic } from './book';
@@ -184,7 +185,10 @@ export function registerCompletionTool(context: vscode.ExtensionContext){
                                     }                    
                                 }
                                 myarray.sort((a, b) => a.sortText.localeCompare(b.sortText));
+                                prevCompletions = [...myarray];
+                                prevk = k;
 //                                console.log('Sorted myarray:', myarray);
+
                                 return myarray;
                             }
                         }
@@ -219,6 +223,7 @@ export function registerCompletionTool(context: vscode.ExtensionContext){
                         }                    
                     }
                     myarray.sort((a, b) => a.sortText.localeCompare(b.sortText));
+                    prevCompletions = [...myarray];
                     return myarray;
 
                 }
@@ -236,10 +241,30 @@ export function registerCompletionTool(context: vscode.ExtensionContext){
                         //adjust linePrefix to be just the topic.
                         linePrefix = linePrefix.substring(linePrefix.lastIndexOf(' ')+1);
                     }
-                    let myarray = Book.findTopicsCompletion(linePrefix);
-                        //use Book.alltopics to get sorted array.  
-                    return myarray;
-
+                    if (linePrefix.startsWith('**')){
+                        let myarray = Book.findTopicsCompletion(linePrefix);
+                            //use Book.alltopics to get sorted array.  
+                        return myarray;
+                    }
+                    else{
+                        //find all in prevCompletions that fits..
+                        /*
+                        export var defmap = [{"#": "REF",">": "CMD", "-": "SUBTASK", "@": "USER", ";": "COMMENT"}, 
+                            {"##": "REF2", "~~": "SUGGESTION", "**": "TOPIC", "@@": "QUESTION", "->": "DGRAPH", 
+                                "::": "SUMMARY", "&&": "CONTEXT", 
+                                "--": "NOTE", "==": "ANSWER", "$$": "ENV", "!!": "ERROR", "%%": "WORKER"}, 
+                            {"-->": "ENDCOMMENT", "!--": "ERRORNOTE" }, 
+                            {"<!--": "STARTCOMMENT"}];
+                        */
+                        if (prevk === '>') { //special handling for ignoring command prefix name
+                            linePrefix = linePrefix.substring(linePrefix.indexOf(' ')+1);
+                        }
+                        else{
+                            linePrefix = linePrefix.substring(prevk.length); //remove '**' for topic search
+                        }
+                        prevCompletions = prevCompletions.filter(ci => ci.label.includes(linePrefix));
+                        return prevCompletions;
+                    }
 
                 }
                 else{
@@ -372,6 +397,7 @@ export function startWatchingMMAP(name: string){
 
 var transcriberTopic = "";
 var lasturl = "";
+var lastdate = 0;
 var transcriberTopics = {}; //populate latest topic for each language.  Reduce repetition
 
 export function getSelectionInfo(editor: vscode.TextEditor | undefined): string {
@@ -499,6 +525,9 @@ function getContextFromCommand(cmd: any): string {
     if (cmd.vars && cmd.vars[')']){
         context += ":" + cmd.vars[')'];
     }
+    if (cmd.vars && cmd.vars['&&']){
+        context += "\n-" + cmd.vars['&&'];
+    }
     return context;
 }
 export function startWatchingTranscriber(lang: string, transcriptFolder: string = "C:/devinpiano/transcripts/"){
@@ -553,6 +582,11 @@ export function startWatchingTranscriber(lang: string, transcriptFolder: string 
                 console.log("Transcribed topics:", topics);
                 let today = new Date();
                 let todaydate = today.getFullYear()*10000 + (today.getMonth()+1)*100 + today.getDate();
+                if (todaydate !== lastdate){
+                    lasturl = ""; //reset URL so we get context for new day file..
+
+                }
+                lastdate = todaydate;
                 let file = todaydate + ".txt";
                 if (topics.length > 0){
                     //read commands and do something..

@@ -5,7 +5,6 @@ import * as vscode from 'vscode';
 
 
 export let currentfunctions: any[] = ["Hello"];
-export let recentTabs2: any[];
 
 
 export class selector {
@@ -28,9 +27,15 @@ export class selector {
         if (this.lastkey === selected) {
             console.log(`Last key matched: ${selected}`);
             this.selected += selected;
-            if (this.selected + this.currentindex < 0) {
+            if (this.selected === -11){
+                this.selected = -Math.floor(this.array.length*0.1);
+            }
+            if (this.selected === 11){
+                this.selected = Math.floor(this.array.length*0.1);
+            }
+            if (this.selected + this.currentindex < 0 || this.selected === -12) {
                 this.selected = -this.currentindex;
-            } else if (this.selected + this.currentindex >= this.array.length) {
+            } else if (this.selected + this.currentindex >= this.array.length || this.selected === 12) {
                 this.selected = this.array.length - 1 - this.currentindex;
             }
             return this.array[this.currentindex + this.selected];
@@ -77,6 +82,7 @@ export class selector {
         } else {
             vars['idx'] = this.currentindex+this.selected;
         }
+        vars['len'] = this.array.length;
 
         for (const [i, value] of this.get_visible().entries()) {
             const n = i + start;
@@ -103,6 +109,7 @@ export class selector {
 export default class LANG {
 
 
+
     config: Record<string, any> = {};
     keybot: number = 69;
     keymid: number = 60;
@@ -124,6 +131,7 @@ export default class LANG {
 
     constructor(){
         console.log("base language constructor");
+
     }
 
 
@@ -137,6 +145,7 @@ export default class LANG {
     }
 
     load(): void {
+        this.vars = {};
         let obj = {
             "2":{
                 "PAUSE": [0,-1],
@@ -264,14 +273,18 @@ export default class LANG {
     }
 
 
-    async tab_(sequence: number[], words: string[]) {
+    async tab_(cls: LANG, sequence: number[], words: string[]) {
         //use this.mykeys.
 //        await import('../extension.ts').then(({ recentTabs2 }) => {
 //        });
+        let vars = {};
+        cls.func = "TAB_";
+
         if (sequence.length === 0){
-            this.vars['tabs'] = recentTabs2;
-            this.vars['useRecentTabs'] = true;
-            this.tabselector = new selector(recentTabs2, 0);
+            cls.vars['tabs'] = cls.mykeys.state.tabs;
+            cls.vars['useRecentTabs'] = true;
+            console.log("recentTabs2:", cls.mykeys.state.tabs);
+            cls.tabselector = new selector(cls.mykeys.state.tabs, 0);
 
             //how to display selection entries in vscode?  
             return 1;
@@ -279,28 +292,32 @@ export default class LANG {
             //just skip keybot.. no selection here..
             return 1;
         }
-        if (sequence.length >0 && sequence[0] === this.keymid){
+        if (sequence.length === 1 && sequence[0] === cls.keymid){
             //use recentTabs..
-            this.vars['useRecentTabs'] = false;
+            cls.vars['useRecentTabs'] = false;
             //get all tabs..
             const visibleEditors: readonly vscode.TextEditor[] = vscode.window.visibleTextEditors;
             const folderUri = vscode.workspace.workspaceFolders[0].uri;
             const tabNames = visibleEditors.map(editor => editor.document.uri.path.replace(folderUri.path + "/", ""));
 
-            let tabs = {'num': visibleEditors.length, 'numrecent': recentTabs2.length, 'tabIndex': 0, 'selectedTab': 0};
+            let tabs = {'num': visibleEditors.length, 'numrecent': cls.mykeys.state.tabs.length, 'tabIndex': 0, 'selectedTab': 0};
             tabs['tabs'] = visibleEditors.map((editor, index) => {return {'#': editor.document.uri, '**': tabNames[index]}; });
             //fname = fname.replace(folderUri.path + "/", ""); //remove the folder path from the file name for display purposes.            
             //get readable name for display.. or for now just add to chat $$0=..
             //how do we sort..
-            this.tabselector = new selector(tabs['tabs'], 0);
+            cls.tabselector = new selector(tabs['tabs'], 0);
 
         }
         if (sequence.length > 0){
-            let select = this.keymid - sequence[sequence.length - 1];
+            let select = cls.keymid - sequence[sequence.length - 1];
 
             let mytab = null;
-            mytab = this.tabselector.preselect(select);
-            console.log('useRecentTabs:', this.vars['useRecentTabs']);
+            mytab = cls.tabselector.preselect(select);
+            if (mytab){
+                vars['**'] = mytab['**'];
+            }
+
+            console.log('useRecentTabs:', cls.vars['useRecentTabs']);
             // handle recent tabs selection
             console.log("Selected recent tab index:", mytab);
             console.log("Selected recent tab:", mytab['**']);
@@ -314,14 +331,27 @@ export default class LANG {
 
 
         }
+        cls.tabselector.get_vars(vars);
+        let str = cls.mykeys.transcriber.write(cls.name, cls.func, (vars), null, false);
+        cls.transcript = str;
+
     }
 
-    async tab(sequence: number[], words: string[]) {
-        let select = this.keymid - sequence[sequence.length - 1];
-        let mytab = this.tabselector.select(select);
-        console.log('useRecentTabs:', this.vars['tabs']['useRecentTabs']);
+    async tab(cls: LANG, sequence: number[], words: string[]) {
+        cls.func = "TAB";
+        let select = cls.keymid - sequence[sequence.length - 1];
+        let mytab = cls.tabselector.select(select);
+        console.log('useRecentTabs:', cls.vars['useRecentTabs']);
         vscode.window.showTextDocument(mytab['#']); //this will trigger it to be at top of recentTabs..
-        this.mykeys.selectTopic(mytab['#'].fsPath); //this fileURI should get transformed.  
+        cls.mykeys.selectTopic(mytab['#'].fsPath); //this fileURI should get transformed.  
+        let vars = {};
+        if (mytab){
+            vars['**'] = mytab['**'];
+        }
+        cls.tabselector.get_vars(vars);
+        let str = cls.mykeys.transcriber.write(cls.name, cls.func, (vars), null, false);
+        cls.transcript = str;
+
 
             
     }    

@@ -17,7 +17,7 @@ import { PlayPrompt } from './prompts';
 import * as Book from './book';
 import * as Gen from './gen';
 import * as Worker from './worker';
-import ollama from 'ollama';
+import { Ollama } from 'ollama';
 
 import { LanguageModelPromptTsxPart, LanguageModelToolInvocationOptions, LanguageModelToolResult } from 'vscode';
 
@@ -35,7 +35,9 @@ import { get } from 'http';
 import * as TerminalWorker from './terminalworker';
 import { isNumber } from 'util';
 
-import { recentTabs2 } from './languages/base';
+import * as State from './midi/state';
+let MAX_RECENT_TABS = 30;
+let state = State.state;
 
 const BASE_PROMPT =
   'You are a helpful code tutor. Your job is to teach the user with simple descriptions and sample code of the concept. Respond with a guided overview of the concept in a series of messages. Do not give the user the answer directly, but guide them to find the answer themselves. If the user asks a non-programming question, politely decline to respond.';
@@ -264,6 +266,7 @@ async function Chat(prompt: string, context: vscode.ChatContext, stream: vscode.
 
 
 		await Book.read(prompt);
+		const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
 	  const response = await ollama.chat({
 //		model: 'llama3.1:8b',
 		model: Book.ollama_model,
@@ -1014,7 +1017,8 @@ export function activate(context: vscode.ExtensionContext) {
 									text = fulltext.text;
 								}
 								else{
-									text = "**" + topic + " " + text;
+									//leave text..
+									//text = "**" + topic + "\n" + text;
 								}
 							}
 						}
@@ -1067,6 +1071,10 @@ export function activate(context: vscode.ExtensionContext) {
 					}
 				}
 				writeToTranscriber("book", topic, text);
+				//send to flask hotkeys handler..
+				State.setCurrentTranscript(text);
+				State.setCurrentLang("book");
+				State.sendDataToFlask(state);
 
 
 
@@ -1447,8 +1455,22 @@ function triggerUpdateDecorations(throttle = false) {
 
 }
 
+function addRecentTab(tab: string, topic: string = '') {
+    const index = state.tabs.findIndex(item => item['#'] === tab);
+    if (index !== -1) {
+        state.tabs.splice(index, 1);
+    }
+    state.tabs.unshift({'#': tab, '**': topic});
+    if (state.tabs.length > MAX_RECENT_TABS) {
+        state.tabs.pop();
+    }
+    console.log('Added recent tab:', {'#': tab, '**': topic});
+    console.log('Current recent tabs:', state.tabs);
+}
+
 function getBookContext() {
 	//
+	console.log('getBookContext called');
 	if (!activeEditor) {
 		return vscode.window.showInformationMessage('No active editor found');
 	}
@@ -1459,13 +1481,8 @@ function getBookContext() {
 	//keep tabs up to date for quick selection..
 	//remove one entry from array.  
 	const currentUri = activeEditor.document.uri.toString();
-	const index = recentTabs2.findIndex(item => item.uri === currentUri);
-	if (index !== -1) {
-		recentTabs2.splice(index, 1);
-	}
-//	recentTabs2 = recentTabs2.filter(tab => tab.uri !== currentUri);
-	recentTabs2.unshift({uri: currentUri, name: topic});
 
+	addRecentTab(currentUri, topic);
 }
 
 

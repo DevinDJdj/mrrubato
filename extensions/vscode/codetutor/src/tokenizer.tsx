@@ -88,10 +88,10 @@ export function tokenize(str: string, topic: string = "NONE") {
         else if (str[currentPosition] === '\n') {
             if (currenttoken !==null && currenttoken.data.trim().length > 0) {
                 out.push(currenttoken);
-                lines.push(out);
-                out = [];
 
             }
+            lines.push(out);
+            out = [];
             currenttoken = null;
             currentcolumn = -1;
             currentline++;

@@ -79,6 +79,7 @@ class hotkeys:
     self.now = datetime.now()
     self.duration = 0
     self.feedbacknowstr = self.now.strftime("%Y%m%d_%H%M%S")
+    self.commentnowstr = self.now.strftime("%Y%m%d_%H%M%S") #set nowstr for feedback.  
     self.entities = []
     self.mainentities = []
     self.relations = []
@@ -88,8 +89,10 @@ class hotkeys:
     self.funcdict = {}
     self.suggestions = []
     self.joystate = {}
-
+    self.lasttickz = 0
+    self.tickzinterval = 5
     self.lasturl = None
+    self.lastreadurl = None
 
     #dictionary for word meanings
     self.dictionary = {}
@@ -99,6 +102,7 @@ class hotkeys:
     self.entityselector = None
     self.tabselector = None
     self.linkselector = None
+    self.contextselector = None
     self.tabs = []
 
   def word(self, sequence=[]):
@@ -139,8 +143,9 @@ class hotkeys:
     else:
       logger.info(f'!! <{self.__class__.__name__}> No Data')
       print(f'!! <{self.__class__.__name__}> No Data')  
-    playwrighty.load(self.qapp)
-    chromaz.init_chromaz() #persist=True?  
+    playwrighty.load(self.qapp, transcriber=self.transcriber)
+    #move to playwrighty.load() where the browser context is initialized
+    #chromaz.init_chromaz() #persist=True?  
     return 0
 
 
@@ -180,7 +185,7 @@ class hotkeys:
     for c in allcmds:
       #print(f'Processing command {c}')
       url = ''
-      if (c['cmd'] == 'graph'):
+      if (c['cmd'] == 'Graph'):
         print(f'Found graph command {c}')
         numloaded += 1
         vars = c['vars']
@@ -216,8 +221,8 @@ class hotkeys:
         text = c['vars']['TEXT'] if 'TEXT' in c['vars'] else ""
         video_no = int(c['vars']['VIDEO_NO']) if 'VIDEO_NO' in c['vars'] else 0
         video_pos = int(c['vars']['VIDEO_POS']) if 'VIDEO_POS' in c['vars'] else -1
-        print(f'Loaded bookmark {url} at {total_read}')
-        logger.info(f'Loaded bookmark {url} at {total_read}')
+#        print(f'Loaded bookmark {url} at {total_read}')
+#        logger.info(f'Loaded bookmark {url} at {total_read}')
         playwrighty.add_bookmark(url, total_read, text, video_pos) #call playwrighty add bookmark..
         numloaded += 1
 
@@ -230,7 +235,7 @@ class hotkeys:
         body_length = int(parts[3]) if len(parts) > 3 else 0
         text = parts[4] if len(parts) > 4 else ""
         video_pos = int(parts[5]) if len(parts) > 5 else -1
-        print(f'Loaded bookmark {url} at {total_read}')
+#        print(f'Loaded bookmark {url} at {total_read}')
         playwrighty.add_bookmark(url, total_read, text, video_pos) #call playwrighty add bookmark..
         numloaded += 1
 
@@ -312,7 +317,7 @@ class hotkeys:
                   body_length = int(parts[3]) if len(parts) > 3 else 0
                   text = parts[4] if len(parts) > 4 else ""
 
-                  print(f'Loaded bookmark {url} at {total_read}')
+#                  print(f'Loaded bookmark {url} at {total_read}')
                   video = parts[5] if len(parts) > 5 else 'False'
                   playwrighty.add_bookmark(url, total_read, text, video) #call playwrighty add bookmark..
                   numloaded += 1
@@ -341,10 +346,10 @@ class hotkeys:
         "Page": [53,55,59], #also read screen
         "Click Link": [53,55,60], #also read screen
         "Find": [53,55,58], #Jump in screen
+        "Ask": [53,55,52],
         "Next": [53,55,56], #go to next location where this text is found..
         "Search Web": [53,55,61], #also read screen
         "Go Back": [53,55,51], 
-        "Ask": [53,55,52],
         "Graph": [53,55,50], #cacheno [53,55,50,53] Need indicator as to how much done.. Send piecemeal..
         "Close Tab": [53,56,59], #+3
         "List Tabs": [53,56,61],
@@ -604,7 +609,8 @@ class hotkeys:
 
       if hasattr(self, func + "_"):
         #no return here..
-        if getattr(self, func + "_")(sequence) > 0:
+        a = getattr(self, func + "_")(sequence) > 0
+        if a > 0:
           #function not yet complete..
           a = 0
         else:
@@ -613,7 +619,10 @@ class hotkeys:
             a = 0 #continue logic and see if we need to end.  
           elif (len(sequence) > 1 and sequence[-2:] == [self.keybot, self.keybot]):
             a = 0 #continue logic and see if we need to end.
+          elif (a == -1): #return error..
+            return a
           else:
+            #func_ can return error on 0 key sequence.. but not after..
             return -len(sequence)-1 #indicate handled, can look for other words from what position
 
       if hasattr(self, func):
@@ -645,12 +654,41 @@ class hotkeys:
   def save_state(self):
     #for now just save_bookmark.  eventually save more state here.
     self.add_bookmark()
-    
+
+
+
   def set_audio_location(self):
     #set audio location queue for this language.  
     #set to last one only.
     #dont actually need param...
-    playwrighty.update_page_offset()
+
+    if (playwrighty.mybrowser is not None):
+      playwrighty.update_page_offset()
+      if (time.time()-self.tickzinterval > self.lasttickz): #not sure if this is a good interval
+        self.lasttickz = time.time()
+        url = playwrighty.get_url()
+        
+        pos, length = playwrighty.get_feedback_offset()
+        #assume if we have an open browser, we always have a current location..
+        #explicit message to update location of graphic.. probably better ways to do this..
+        if (self.qr_queue is not None):
+          vars = {'POS': pos, 'LENGTH': length}
+
+          if (self.lastreadurl != url):
+            vars['URL'] = url
+            vars['BOOKMARKS'] = playwrighty.get_bookmarks(url)
+
+
+
+            
+
+          self.set_qr("Tickz", vars) #do again to load graph..
+          qr = "<<_meta>>\n"
+          qr += self.qr + "\n"
+          self.qr_queue.put(qr)
+          self.qr = ""
+
+          self.lastreadurl = url
 
   #state = foreground window + tab state for browser..
   def get_app_state(self):
@@ -1027,7 +1065,7 @@ class hotkeys:
     try:
 
       vars = {}
-      extra = f'$${self.feedbacknowstr}\n#'
+      extra = f'$${self.commentnowstr}\n#'
       if (playwrighty.mybrowser is not None):
         total_read = playwrighty.update_page_offset()
         url = playwrighty.get_url()
@@ -1037,6 +1075,9 @@ class hotkeys:
           vars['ALIAS'] = alias
         extra += f'{url}:{total_read}\n{self.transcript}'
         vars['URL'] = url
+        vars[')'] = total_read
+        original = playwrighty.get_text(-1, total_read) #default to about 60 chars..
+        vars['&&'] = original
       vars['DURATION'] = duration
       vars['COMMENT'] = self.transcript
       vars['LAG'] = lag
@@ -1048,7 +1089,7 @@ class hotkeys:
       #do we need offset here?  
 
       if (self.lasturl == url and random.random() < 0.9):              
-        extra = f'$${self.feedbacknowstr}\n#:{total_read}\n{self.transcript}'
+        extra = f'$${self.commentnowstr}\n#:{total_read}\n{self.transcript}'
       self.transcriber.write_topic(self.name, "", extra, saveTranscript=False, saveBook=True)
       self.lasturl = url
 
@@ -1279,6 +1320,9 @@ class hotkeys:
         print(f'Switched to Tab {select_index}: {page.url}')
         self.speak(f'Switched to Tab {select_index}')#: {playwrighty.page_cache[select_index]["title"]}')
         #read page from current offset.  
+
+#        text, links, alt_text_data = playwrighty.get_page_details(playwrighty.get_ppage(playwrighty.current_cache))
+
         body_text, link_data, page, cacheno = playwrighty.read_page('', select_index)
         self.links = link_data
         #pause audio first..
@@ -1578,24 +1622,203 @@ class hotkeys:
   def context_add(self, sequence=[]):
     logger.info(f'> Context Add {sequence}')
     # Implement the logic for adding context here
+    cacheno = -1
+    if (len(sequence) > 0):
+      cacheno = sequence[0]-self.keybot-1
+    if (cacheno >= 0 and cacheno < len(playwrighty.page_cache)):
+      cacheno = playwrighty.current_cache
+
+    chromaz.add_data(self.transcriber.current_topic, playwrighty.page_cache[cacheno]['body'], playwrighty.page_cache[cacheno]['page'].url)
+
     return 0
   def context_remove(self, sequence=[]):
     logger.info(f'> Context Remove {sequence}')
     # Implement the logic for removing context here
+    cacheno = -1
+    if (len(sequence) > 0):
+      cacheno = self.mid - sequence[-1]
+    if (cacheno >= 0 and cacheno < len(playwrighty.page_cache)):
+      cacheno = playwrighty.current_cache
+
+    chromaz.remove_data(self.transcriber.current_topic, playwrighty.page_cache[cacheno]['body'], playwrighty.page_cache[cacheno]['page'].url)
     return 0
 
+
+  def context_query_(self, sequence=[]):
+    logger.info(f'> Context Query_ {sequence}')
+    self.func = "Context Query_"
+    if (len(sequence) == 0):
+      #get audio input for query.  
+      duration = 6 #just static for now..
+      duration *=3  #double duration for feedback
+      from extensions.trey.speech import listen_audio
+      self.now = datetime.now()
+      self.feedbacknowstr = self.now.strftime("%Y%m%d%H%M%S") #set nowstr for feedback.  
+
+      self.helpdict['Context Query']['$$+'] = f"$DUR={duration}\n&Feedback\n"
+      at = listen_audio(duration, "conquery.wav")
+
+      # Implement the logic for querying context here
+      # Show topic selector..
+      # Query this topic.  Or default last N topics..
+      # Pass to codetutor
+      #only allow a few for now..
+      # no selector for now, not sure > 12 is useful.  
+      sequence = [self.mid] #default to select current topic.  
+    else:
+      #get real-time input
+      from extensions.trey.speech import transcribe_now
+      self.transcript += transcribe_now() + "\n"
+      #update display.  
+    vars = {'&&': self.transcript}
+    idx = 12
+    
+    for i in range(min(idx, len(self.transcriber.topichistory))):
+      vars[f'{12-i}'] = self.transcriber.topichistory[i]['**']
+      if (i == sequence[-1] - self.mid-12):
+        vars['**'] = self.transcriber.topichistory[i]['**']
+    for i in range(min(idx, len(self.transcriber.bookhistory))):
+      vars[f'{12+i}'] = self.transcriber.bookhistory[i]['**']
+      if (i == sequence[-1] - self.mid-12):
+        vars['**'] = self.transcriber.bookhistory[i]['**']
+
+    vars[':'] = sequence[-1] - self.mid-12
+    self.set_qr(self.func, vars)
+
+    
+
+
+    return 1
+  
   def context_query(self, sequence=[]):
     logger.info(f'> Context Query {sequence}')
     # Implement the logic for querying context here
+    # send resulting query also to codetutor..
+    bookidx = -1
+    topicidx = -1
+    topic = ""
+    book = ""
+    if (len(sequence) > 0):
+      if (sequence[-1] <= self.mid):
+        topicidx = self.mid - sequence[-1]
+      if (sequence[-1] >= self.mid):
+        bookidx = sequence[-1]-self.mid
+    else:
+      topic = self.transcriber.current_topic
+      book = self.transcriber.current_book
+    if (topicidx >= 0 and topicidx < len(self.transcriber.topichistory)):
+      topic = self.transcriber.topichistory[topicidx]['**']
+    if (bookidx >= 0 and bookidx < len(self.transcriber.bookhistory)):
+      book = self.transcriber.bookhistory[bookidx]['**']
+
+
+    from extensions.trey.speech import transcribe_audio, get_duration, transcribe_audio_whisper, transcript_info
+    timer = datetime.now()
+#    self.transcript = transcribe_audio("feedback.wav")
+    self.transcript = transcribe_audio_whisper("conquery.wav") #try whisper for better accuracy.  This is slower but hopefully more accurate, especially for short feedback.
+
+    query = self.transcript
+    vars = {'&&': self.transcript}
+    vars['**'] = topic
+    vars['***'] = book
+    selectordata = []
+    #assume we have book at all times..
+    if (book != ""):
+      logger.info(f'@@ **{book} {query}')
+      res = chromaz.search_data(book, query, limit=12) #assume we have more than 12 data points..
+      res.reverse() #reverse to match with Future:Past order in display.. [48 - 68]
+      for i, r in enumerate(res):
+
+        selectordata.append({'**': r['metadata']['url'] + ':' + str(r['metadata'][':']), '&&': r['document']})
+
+    if (topic != ""):
+
+      logger.info(f'@@ **{topic} {query}')
+      res = chromaz.search_data(topic, query, limit=12)
+      res.reverse() #reverse to match with Future:Past order in display.. [48 - 68]
+      #top closest to 0..
+      for i, r in enumerate(res):
+
+        selectordata.append({'**': r['metadata']['url'] + ':' + str(r['metadata'][':']), '&&': r['document']})
+
+    # display results..
+
+    self.contextselector = selector(selectordata, 12, False) #first in topic otherwise first in book..
+    self.contextselector.get_vars(vars)
+    
+    #left side context..
+    self.set_qr('Context Query', vars)
+    # Selectable as read.  Open URL if selected.  
+
+    
     return 0
 
+  def context_select_(self, sequence=[]):
+    logger.info(f'> Context Select_ {sequence}')
+    self.func = "Context Select_"
+    vars = {}
+    if (len(sequence) > 0):
+      #select suggestion
+      selected = sequence[-1] - self.mid
+      s = self.contextselector.preselect(selected)
+      vars['selected'] = selected #pass current selection info
+
+      if (s is not None):
+        vars['**'] = s['**']
+        vars['&&'] = s['&&']
+
+
+    self.contextselector.get_vars(vars)
+
+    self.set_qr(self.func, vars)
+
+    return 1
+      
   def context_select(self, sequence=[]):
     logger.info(f'> Context Select {sequence}')
     # Implement the logic for selecting context here
+    # open link related to selected text.  
+    # highlight as selected in Trey
+    self.func = "Context Select"
+    vars = {}
+    s = self.contextselector.select()
+
+    if (s is not None):
+      vars['**'] = s['**']
+      vars['&&'] = s['&&']
+
+
+    self.contextselector.get_vars(vars)
+
+    self.set_qr(self.func, vars)
+
+
+    #navigate to this link..
+
+    if (playwrighty.mybrowser is not None and s['**'] != ""):
+
+      #want new page..
+      text, links, page, cacheno = playwrighty.read_page(s['**'], -1) #-1 to get new page.. unless URL is already open..
+
+      self.controlstate['app'] = 'chrome' #set app to chrome for now.  Should be more general.
+      total_read = playwrighty.get_bookmark(page.url, cacheno)
+      self.links = links
+      lang = playwrighty.detect_language()
+      print(f'Playwright found {len(text)} characters and {len(links)} links  on the page with language {lang}') 
+      q2, q3, stop_event = self.speak(text, links, [], total_read, lang, cacheno=cacheno)
+      playwrighty.set_reader_queue(q2, q3, stop_event, cacheno=cacheno, total_read=total_read)
+
+      if page.locator("video").count() > 0: #prioritize video if present.. not sure if best..
+        pause_reader() #pause before starting to read new page.
+        playwrighty.play_video(cacheno)
+
     return 0
+
+
   def context_show(self, sequence=[]):
     logger.info(f'> Context Show {sequence}')
     # Implement the logic for showing context here
+    # summarize?
     return 0
   
   def search_web(self, sequence=[]):
@@ -2404,9 +2627,12 @@ class hotkeys:
     total_read = 0
     total_read = playwrighty.update_page_offset()
     links = playwrighty.get_links(-1, total_read)
+    logger.info(f'$$LINKS={len(links)}')
+    if (len(links) == 0):
+      logger.info(f'!!No links found\n$$SITE={playwrighty.get_ppage(playwrighty.current_cache).url}')
     #display links
     self.currentlinks = []
-    for i, link in enumerate(reversed(links)): #start from most recent..
+    for i, link in enumerate(links): #start from most recent..
       self.currentlinks.append(link["text"])
 
     for i, link in enumerate(links):
@@ -2428,8 +2654,13 @@ class hotkeys:
       linkno = playwrighty.get_link_number(-1, total_read, 0)
       cacheno = playwrighty.current_cache
       newlinks = playwrighty.page_cache[cacheno]['links']
+      if (len(newlinks) == 0):
+        return -1
+      #reverse order..
+      #reverse linkno..
       self.newlinks = newlinks
-      self.linkselector = selector(newlinks, linkno)
+      #linkno+1 to account for 1-based indexing in the selector
+      self.linkselector = selector(newlinks, linkno+1, reverse=False)
       vars = {}
       self.linkselector.get_vars(vars, 'text')
       self.set_qr(self.func, vars)
@@ -2440,13 +2671,20 @@ class hotkeys:
       logger.info(f'> Click Link_ {sequence}')
       print("> Click Link_")
 
-      select = self.mid - sequence[-1]
+      select = sequence[-1] - self.mid
       mylink = self.linkselector.preselect(select)
       vars = {}
+
+      if (mylink):
+        #this is causing issues with speech perhaps..
+        #have to check if we have something active already..
+        #self.speak(f'--{mylink["text"]}')
+        seq = self.config['languages'][self.name]["3"]["Click Link"][:]
+        synth.play_synth(seq, 12) #play synth up octave to indicate we are clicking..
+        vars['#'] = mylink['href']
+        vars['&&'] = mylink['text']
       self.linkselector.get_vars(vars, 'text')
       self.set_qr(self.func, vars)
-      synth.play_synth(self.config['languages'][self.name]["3"]["Click Link"], 12) #play synth up octave to indicate we are clicking..
-      self.speak(f'--{mylink["text"]}')
       """
         #find the current link from our reading.  
       testing = True
@@ -2482,7 +2720,7 @@ class hotkeys:
   
   def click_link(self, sequence=[]):
     if (len(sequence) < 1):
-      sequence = [53] #default to first link
+      sequence = [60] #default to first link
     logger.info(f'> Click Link {sequence}')
     print('> Click Link {sequence}')
 
@@ -2506,9 +2744,16 @@ class hotkeys:
 #      pause_reader() #pause first before clicking link.
 #      stop_audio() #stop audio to prevent overlap.  We will restart if we get a valid page back.
 #      time.sleep(0.3) #wait for pause to take effect.  Need better way to ensure this.
-      select = self.mid - sequence[-1]
+      select = sequence[-1] - self.mid
       mylink = self.linkselector.select(select)
+      logger.info(f'Selecting {mylink}')
+      #reverse the selector index..
+
+      links = playwrighty.page_cache[playwrighty.current_cache]['links']
+      logger.info(f'Current link: {self.linkselector.currentindex}')
+      logger.info(f'Links: {links}')
       a = playwrighty.click_link(-1, 0, self.linkselector.currentindex)
+#      a = playwrighty.read_page(mylink['href'], -1)
 
 #      a = playwrighty.click_link(-1, total_read, -(sequence[-1]-self.keybot))
       if (isinstance(a, tuple)):
@@ -2534,11 +2779,8 @@ class hotkeys:
         return 0
       else:
         print(f'Clicked link, no new page returned {a}')
-        link = None
-        idx = sequence[-1]-7-self.keybot
-        if (idx >= 0 and idx < len(self.links)):
-          link = self.links[idx]
-        q2, q3, stop_event = self.speak(f"Clicked link {idx} {link['text']} but nothing new to read.  Go back or restart search")
+        link = mylink
+        q2, q3, stop_event = self.speak(f"Clicked link {self.linkselector.currentindex} {mylink['text']} but nothing new to read.  Go back or restart search")
         return -1
 
   def go_back(self, sequence=[]):
@@ -2613,8 +2855,13 @@ class hotkeys:
       resume_reader() #resume all..
     return 0
 
+  def skip_lines_(self, sequence=[]):
+    playwrighty.is_skipping = True
+    return 1
   
+
   def skip_lines(self, sequence=[]):
+    #possible to be stuck in is_skipping state if we dont complete the command..
     if (len(sequence) < 1):
       sequence = [54] #default to 3 lines
     
@@ -2630,6 +2877,7 @@ class hotkeys:
       playwrighty.skip_video(cacheno, seconds=skipno, multiplier=skipmultiplier)
 
       #playwrighty.skip_ad(cacheno) #not working..
+      playwrighty.is_skipping = False
       return 0
     
     skipno = skipno - self.keybot #multiplied by 3.. max half the document..
@@ -2671,6 +2919,8 @@ class hotkeys:
 
 
     skip_lines(skipno, cacheno, multiplier=int(skipmultiplier))
+    playwrighty.is_skipping = False
+
     return 0
 
   def select_type(self, sequence=[]):
@@ -2782,7 +3032,8 @@ class hotkeys:
           text, links, alt_text_data = playwrighty.get_page_details(playwrighty.get_ppage(playwrighty.current_cache))
           text, links, page, cacheno = playwrighty.read_page('', playwrighty.current_cache) #read current page
           self.controlstate['app'] = 'chrome' #set app to chrome for now.  Should be more general.
-          total_read = playwrighty.get_bookmark(page.url, cacheno)
+          total_read = playwrighty.get_current_offset(page.url, cacheno)
+          #playwrighty.get_bookmark(page.url, cacheno)
           self.links = links
           lang = playwrighty.detect_language()
           print(f'Playwright found {len(text)} characters and {len(links)} links  on the page with language {lang}') 

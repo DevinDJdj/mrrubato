@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as Book from './book';
-import ollama from 'ollama';
+import { Ollama } from 'ollama';
 import { profile } from 'console';
 
 
