@@ -10,7 +10,7 @@ import { setArrayEntry, setFunctions, getFunctions } from './midi/state';
 import { LocalIndex } from 'vectra';
 import * as FlexSearch from 'flexsearch';
 import fuzzysort from 'fuzzysort';
-import ollama from 'ollama';
+import { Ollama } from 'ollama';
 import * as fs from 'fs';
 import { get } from 'http';
 /*
@@ -24,7 +24,9 @@ import { get } from 'http';
 
 //**/web/public/git.js pulled originally from here.  
 //only need some of this.  
-
+const oll = new Ollama({
+  host: 'http://localhost:11434',
+});
 
 var gitbook = [];
 var gitcommits = [];
@@ -68,7 +70,7 @@ export var queryhistory = [];
 //export var currentfunctions = [];
 
 export var ollama_model = 'gemma4:e4b';
-ollama_model = 'gemma3:4b';
+//ollama_model = 'gemma3:4b';
 
 var mytime = new Date().getTime()/1000; //set the time in seconds
 
@@ -1601,21 +1603,18 @@ async function fixVectraError(filePath: vscode.Uri){
 }
 
 export async function getChat(input: string, model: string = ollama_model) : Promise<string> {
-    let response = await ollama.chat({
-//        model: 'llama3.1:8b',
-//        model: 'gemma3n:latest',
-//        model: 'gemma3:4b',
-        model: model,
+    let response = await chat(
+        model,
 //            model: 'granite3.3:8b',
 
-        messages: [
+        [
             { role: 'system', content: `Answer the Query to the best of your ability.  ` },
             { role: 'user', content: `::QUERY::  \n
                 ${input} \n
                 ::ANSWER:: \n
             ` }
         ]
-    });
+    );
     return response["message"]["content"];
 }
 
@@ -1627,8 +1626,8 @@ export async function getExpanded(input : string, MAX_MULT: number = 3) : Promis
      //get the summary of the chunks.  
     //this will be used to summarize the book.
     let expanded = input;
-    let expandme = await ollama.chat({
-        model: ollama_model,
+    let expandme = await chat(
+        ollama_model,
 //            model: 'deepseek-coder-v2:latest',
         //deepseek-r1:latest 
         //granite-code:latest
@@ -1637,7 +1636,7 @@ export async function getExpanded(input : string, MAX_MULT: number = 3) : Promis
         //model: 'gemma3:4b',
 //            model: 'granite3.3:8b',
 
-        messages: [
+        [
             { role: 'system', content: `You are expanding a brief summary of text 
                 and creating an expanded version.  ::ABRIDGED VERSION::\n**MYTOPIC\n Brief text which is being expanded.  
                 ::EXPANDED VERSION::  **MYTOPIC\nExpanded explanation which is significantly longer than the original brief text. Roughly $$${expansionfactor.toFixed(2)} times the size.
@@ -1649,7 +1648,7 @@ export async function getExpanded(input : string, MAX_MULT: number = 3) : Promis
                 Here is the expanded version.  I tried to use about ${(expansionfactor*input.length/4).toFixed(2)} words.\n
                 ::EXPANDED VERSION::\n` }
         ]
-        });
+    );
         if (expandme["message"]["content"] === undefined){
             console.log("Error expanding content.");
             return input; //return the original input if there was an error.
@@ -1666,8 +1665,8 @@ export async function getSummary(input : string, CTX_WND: number = 100000) : Pro
     let sumchunk = [];
     for (let i=0; i<chunks.length-1; i++) {
         //send this chunk to the summarization model.  
-        let summary = await ollama.chat({
-            model: ollama_model,
+        let summary = await chat(
+            ollama_model,
 //            model: 'deepseek-coder-v2:latest',
             //deepseek-r1:latest 
             //granite-code:latest
@@ -1676,7 +1675,7 @@ export async function getSummary(input : string, CTX_WND: number = 100000) : Pro
             //model: 'gemma3:4b',
 //            model: 'granite3.3:8b',
     
-            messages: [
+            [
                 { role: 'system', content: `You are a rearranging large pieces of text 
                     and creating abridged versions.  ::FULL VERSION::  Indicates the full text which is being abridged.  
                     ::ABRIDGED VERSION::  The abridged version is only slightly shorter than the original text. Roughly half the size.  
@@ -1688,7 +1687,7 @@ export async function getSummary(input : string, CTX_WND: number = 100000) : Pro
                     here is a shortened version of the same content.  \n
                     ::ABRIDGED VERSION::\n` }
             ]
-        });
+        );
         sumchunk.push(summary["message"]["content"]); //add the summary to the array.
         console.log(`Summary for chunk ${i/CTX_WND}: ${summary}`);
     }
@@ -1992,6 +1991,7 @@ export async function expandPrompt(prompt: string) : Promise<string> {
     return Promise.resolve(await getExpanded(prompt, 3)); //exponential expansion
     return Promise.resolve(prompt);
 }
+
 export async function similar(prompt: string) : Promise<Array<BookTopic>> {
     //this will be used to find similar topics in the book.  
     //for now just return the topics in the book.
@@ -2021,7 +2021,9 @@ export async function similar(prompt: string) : Promise<Array<BookTopic>> {
     }
     let model = 'nomic-embed-text'; //default model to use for embedding.
     //here only pass expanded prompt.. otherwise too much bias to the ** topics.
+    console.log(`Query: ${prompt}, Expanded: ${expandedprompt}`);
     let vec = await getVector(expandedprompt, model);
+    console.log(`Vector: ${vec}`);
 
     let ret = [];
     let ret2 = [];
@@ -2065,6 +2067,7 @@ export async function similar(prompt: string) : Promise<Array<BookTopic>> {
         }
     }
 
+    console.log(`1st Query: ${prompt}, Expanded: ${expandedprompt}`);
     if (ret.length < 6) {
         //try ret2 for more results.  
         for (let i=0; i<ret2.length; i++) {
@@ -2143,21 +2146,151 @@ export async function similar(prompt: string) : Promise<Array<BookTopic>> {
     ret.push({topic: "EXPANDED", data: expandedprompt, date: todaydate, file: "", line: 0}); //add the prompt as the first item.
 
     addQueryHistory({'query': prompt, 'expanded': expandedprompt}); //add to query history.
+    console.log(`Similar Query: ${prompt}, Expanded: ${expandedprompt}`);
     return ret;
 
 }
 
 
+import * as http from 'http';
+export function getVector(
+  text: string,
+  model: string = 'nomic-embed-text',
+  timeoutMs: number = 30_000
+): Promise<number[]> {
+  const payload = JSON.stringify({ model, input: text });
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: 11434,
+        path: '/api/embed',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 400) {
+            return reject(new Error(`Ollama HTTP ${res.statusCode}: ${data}`));
+          }
+          try {
+            const parsed = JSON.parse(data);
+            if (!parsed.embeddings?.length) {
+              return reject(new Error(`No embeddings returned for "${model}"`));
+            }
+            resolve(parsed.embeddings[0]);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Ollama embed timed out after ${timeoutMs}ms`));
+    });
+    req.on('error', reject);
+
+    req.write(payload);
+    req.end();
+  });
+}
 
 
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatResponse {
+  model: string;
+  message: ChatMessage;
+  done: boolean;
+  error?: string;
+}
+
+export function chat(
+  model: string = 'llama3.2',
+  messages: ChatMessage[],
+  timeoutMs: number = 60_000
+): Promise<ChatResponse> {
+  const payload = JSON.stringify({
+    model,
+    messages,
+    stream: false,
+  });
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: 11434,
+        path: '/api/chat',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(data) as ChatResponse;
+            if (res.statusCode && res.statusCode >= 400) {
+              return reject(new Error(`Ollama HTTP ${res.statusCode}: ${parsed.error || data}`));
+            }
+            if (parsed.error) {
+              return reject(new Error(`Ollama error: ${parsed.error}`));
+            }
+            if (!parsed.message?.content) {
+              return reject(new Error(`Unexpected response from Ollama: ${data}`));
+            }
+            resolve(parsed);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Ollama chat timed out after ${timeoutMs}ms`));
+    });
+    req.on('error', reject);
+
+    req.write(payload);
+    req.end();
+  });
+}
+/*
 async function getVector(text: string, model: string = 'nomic-embed-text') {
     //get vector from text.  
     //>ollama pull nomic-embed-text
 
-    let embedding = await ollama.embed({ model: model, input: text });
+    console.log(`Getting vector for text: ${text}`);
+//    const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
+
+    let embedding = await Promise.race([
+        oll.embed({ model: model, input: text }), 
+        new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Ollama embed timed out after 20s')), 20_000)
+    )]);
+    console.log(`Embedding received: ${JSON.stringify(embedding)}`);
     return embedding["embeddings"][0]; //return the embedding vector.
 
 }
+*/
 
 async function addVectorData(topic: BookTopic) {
     //check if we have a vector index for this topic.

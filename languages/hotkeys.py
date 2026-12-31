@@ -3032,7 +3032,8 @@ class hotkeys:
           text, links, alt_text_data = playwrighty.get_page_details(playwrighty.get_ppage(playwrighty.current_cache))
           text, links, page, cacheno = playwrighty.read_page('', playwrighty.current_cache) #read current page
           self.controlstate['app'] = 'chrome' #set app to chrome for now.  Should be more general.
-          total_read = playwrighty.get_bookmark(page.url, cacheno)
+          total_read = playwrighty.get_current_offset(page.url, cacheno)
+          #playwrighty.get_bookmark(page.url, cacheno)
           self.links = links
           lang = playwrighty.detect_language()
           print(f'Playwright found {len(text)} characters and {len(links)} links  on the page with language {lang}') 

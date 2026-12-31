@@ -50,9 +50,9 @@ class timewindow:
         jumpval = -1
         match jump:
             case -6:
-                jumpindex = self.windowindex + 1            
+                jumpindex = self.windowindex + 1                            
             case -5:
-                jumpindex = self.windowindex
+                jumpindex = self.windowindex                
             case 0:
                 jumpindex = self.windowindex - 1
             case 5:

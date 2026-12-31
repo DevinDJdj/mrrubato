@@ -192,6 +192,14 @@ def is_internal_link(linkno, cacheno=-1):
         return False
 
 
+def get_current_offset(url, cacheno):
+    if cacheno > -1 and cacheno < len(page_cache):
+        if url in page_cache[cacheno]['current_offset']:
+            return page_cache[cacheno]['current_offset'][url]
+        else:
+            return get_bookmark(url, cacheno)
+    return 0
+
 def open_link(link=''):
     a = read_page(link) #need to get content for this link and read it. 
     #this should open up the page, then we can read aloud if we want..
@@ -200,7 +208,9 @@ def open_link(link=''):
       pause_reader()
       body_text, link_data, page, cacheno = a
       lang = detect_language(cacheno)
-      total_read = get_bookmark(page.url, cacheno)
+      #need better in page location management..
+      #should be updated if location included in link
+      total_read = get_current_offset(page.url, cacheno)
       alt_text = page_cache[cacheno]['alt_text']
       q2, q3, stop_event = speak(body_text, link_data, alt_text, total_read, lang, cacheno) #add offset to skip until where we were.)
       set_reader_queue(q2, q3, stop_event, cacheno)
@@ -1586,7 +1596,7 @@ def get_alias_url(url):
     aliasurl = [x.strip() for x in url.split('|')]
     alias = aliasurl[0] if len(aliasurl) > 1 else ""
     url = aliasurl[-1]
-    return alias, url, loc
+    return alias, url, int(loc)
 
 def read_page(url, cacheno=-1):
     global current_cache
@@ -1603,12 +1613,16 @@ def read_page(url, cacheno=-1):
     if (url !=''):
         #adding some info to get in same line.. not too elegant.
         alias, url, loc = get_alias_url(url)
+
         if (alias != ""):
             add_alias(url, alias)
         found_item = next((item for item in page_cache if item.get('url') == url), None)
         if found_item is not None and found_item.get('timestamp', 0) + 3600 > time.time(): #cache for 1 hour for now.
             logging.info(f'#{url}\nURL already in cache and valid, returning cached page')
             cacheno = page_cache.index(found_item)
+            if (loc > 0):
+                page_cache[cacheno]['current_offset'][url] = loc
+                logging.info(f"Set page offset to {loc}")
             activate_tab(cacheno)
             return found_item['body'], found_item['links'], found_item['page'], page_cache.index(found_item)
         elif found_item is not None:
@@ -1667,7 +1681,7 @@ def read_page(url, cacheno=-1):
         logging.info(f"Got Bookmark {page_cache[cacheno]['current_offset'][page.url]}")
 
     if (loc > 0):
-        page_cache[cacheno]['current_offset'][page.url] = loc
+        page_cache[cacheno]['current_offset'][url] = loc
         logging.info(f"Set page offset to {loc}")
 
     page_cache[cacheno]['page'].bring_to_front()

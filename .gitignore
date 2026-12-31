@@ -68,6 +68,7 @@ model_checkpoints/*
 speechvenv/*
 treyenv/*
 volleyenv/*
+genenv/*
 
 *.ctxt
 *.ctx

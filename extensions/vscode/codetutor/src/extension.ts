@@ -17,7 +17,7 @@ import { PlayPrompt } from './prompts';
 import * as Book from './book';
 import * as Gen from './gen';
 import * as Worker from './worker';
-import ollama from 'ollama';
+import { Ollama } from 'ollama';
 
 import { LanguageModelPromptTsxPart, LanguageModelToolInvocationOptions, LanguageModelToolResult } from 'vscode';
 
@@ -266,6 +266,7 @@ async function Chat(prompt: string, context: vscode.ChatContext, stream: vscode.
 
 
 		await Book.read(prompt);
+		const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
 	  const response = await ollama.chat({
 //		model: 'llama3.1:8b',
 		model: Book.ollama_model,

@@ -1,0 +1,405 @@
+
+
+**extensions/vscode/codetutor/src/extension.ts
+Need to at least genbook..
+On a loop..
+
+**extensions/vscode/codetutor/src/extension.ts
+**extensions/trey/trey.py
+Lets see if we can open [**public/web] with login with playwrighty.  
+
+
+
+**web/public/chata.html
+Load [**web/public/data/transcriptions/trey/2026]
+Local vector DB..
+Chat find similar transcript (spoken)..
+Load full transcript from this location..
+Need web transcript parser/viewer..
+
+
+**timestep.py
+create summary for > RECORD
+add it directly to VTT?
+
+
+**timestep.py
+get pre-generated DB of likely command sequences.
+
+
+
+**languages/hotkeys.py
+
+Make mini crawler function.  
+Add this  to context.  
+
+
+
+**languages/_meta.py
+allow for topic selection up/down directory path..
+When reading book, generate directory tree for selection..
+
+
+**extensions/trey/playwrighty.py
+Cant go back multiple times, need to use browser back history..
+
+
+
+
+
+**languages/hotkeys.py
+
+;> Comment
+allow for highlight of text to comment on a particular piece of text.  
+Similar to screenshot feedback, but just for text on a particular page..
+
+
+
+**extensions/vscode/codetutor/src/extension.ts
+Extension crash a problem, how to debug?  
+
+$$VSCODEVER=1.151.1
+Seems much less frequent since latest updates to vscode
+
+
+
+**extensions/vscode/codetutor/src/languages/base.ts
+tab should select topic..
+For now selecting topic should be through CMD input, not automatically.  
+Otherwise we just get too much context too fast..
+Search other context files where selected topic functions exist.  
+Only pull this area of the code.  
+Do this potentially multiple levels, but for now very simple.  
+One pass..
+
+Order of topic and order of function based solely on selection or read recency.  
+Need to find all functions within book or include this in listing..
+All -- in topic..
+Add this to future keys, and add git changes affected functions to past..
+;> git log -L :<function_name>:<file_path>
+
+Context chains become significant if we are selecting topics prior to generation..
+Somewhat random book topic inclusion may be interesting..
+Potentially truncate each topic entry..
+
+topic, tab and function selection
+need this working in logger.  
+And with trey<->vscode
+Once this is smooth, then generate perhaps..
+
+Indicate if a function exists in the file and recency of edit/selection..
+recency of edit selection in future, all other functions in past..
+
+Send state with 
+currentlang and currenttranscript
+This will trigger event..
+
+
+
+
+**extensions/vscode/codetutor/src/book.ts
+--startWatchingTranscriber
+Need to separate out command handle logic..
+
+
+#https://github.com/FareedKhan-dev/train-llm-from-scratch
+
+Maybe do this again, and then use custom dataset..
+#https://github.com/karpathy/nanoGPT
+
+Lets see if this may be feasible.  
+Train separate models on transcript, book, code/language.  
+Generation model and fix/verify or tool?  
+
+Then have verification process, or fixing process..
+Possibly only use existing words in certain scenarios.  
+
+How often do we end up with i.e. valid syntax just with this?  
+
+
+**extensions/vscode/codetutor/src/midi/midi-in.ts
+--activate
+only called when vscode file explorer visible..
+not ideal..
+
+
+
+**extensions/vscode/codetutor/src/book.ts
+Treat all text one topic deep as own text..
+This allows for book/topic to contain all text relative to first topic link..
+
+
+**languages/video.py
+Need video jump functionality.  
+==
+<<hotkeys>>skip_lines
+$$
+
+
+
+**PREV
+> Screen Toggle
+> Select Book
+> Read Screen
+
+> Time Zoom
+[48,50,53] [54]
+> Filter
+[57,58] [49,56] 
+Need filter for records..
+
+> Tune In
+[48,55,56]
+
+Need visual indication of how many filtered vs not filtered..
+
+
+
+**languages/helpers/transcriber.py
+--read
+perhaps add logic for ingesting links.  
+Then we are just using the same infrastructure to get text from some location to ingest..
+How to manage sets of links like playlists?  
+Just use a topic ingestion command.  
+Scan for current (time) 10 links in this book topic and load.  
+Already getting book links.  
+
+;> Ingest Topic/Book..
+Get links mentioned, but also read book and ingest links here.  
+$$Depth=1 but recurse.  
+Driver is playwrighty?  
+or 
+
+
+**BOOK
+Python pulling from one directory, while vscode potentially pulling from another.. 
+@@How to integrate?  
+
+
+**MATH
+#https://alpo.ge/remark.pdf
+#https://github.com/CocoSgt/riemann-hypothesis-lean
+
+
+What can we write in Lean?  
+#https://github.com/project-numina/LeanGeo/tree/master
+#https://github.com/loganrjmurphy/LeanEuclid
+
+
+
+**extensions/trey/mywindow.py
+Need some sort of Graphic generated for feedback..
+On play, annotate time and start MIDI feedback.  
+Read midi file if exists, otherwise generate new.  
+Add to feedback track.  
+
+If feedback given, save..
+Use YTID, or just hash of full link perhaps..
+SHA256 hash folder name which represents full URL..
+store midi track here
+If exists, read/edit..
+hashlib.sha256(text.encode("utf-8"))
+;/transcripts/video/feedback/SHA256/TIME.mid
+or
+;/transcripts/base/feedback/SHA256/TIME.mid
+Text just based on 0.1 sec per char..
+If giving feedback on amount read..
+
+SHA256 can represent prev internal recording as well
+mid2array, just keep array representation.  
+And all graphics come from time array representation
+second array of ordered objects.  
+[ [], [{':': MICROSECOFFSET, '_': note/word}]]
+not sure I like this struct.  
+
+
+
+**languages/base.py
+;61
+
+@@How to indicate feedback or not..
+;> <base>Pause
+;> <base>Unpause
+
+
+Just use [52] feedback lang as well?  
+No end.. 
+Basically keep compatibility with single note struct..
+52,54 OK
+52,55 G
+extend with 52,51
+and use one controller for now..
+
+54,52 E
+55,52 E
+
+54,55 G
+55,54 OK
+
+try
+2-letter no closure, 3-letter with closure..
+52,56,57 comment..
+
+
+**extensions/trey/synth.py
+need to make this sound more pleasing..
+
+
+
+**languages/hotkeys.py
+test context query..
+Context auto-added to topic/book when browser loaded..
+Perhaps we dont want this in future, not sure..
+        "Context Query": [53,60,58], 
+
+
+test context_select..
+
+What is function when we select graph entity?  
+How do we distinguish between the two.   
+_OK = entities?  
+Should add 'n&' to entities..
+
+test open URL from context select..
+
+
+**languages/base.py
+test feedback generation..
+;transcripts/base/feedback/
+
+**extensions/trey/playwrighty.py
+#https://openstax.org/books/introduction-computer-science/pages/1-conceptual-questions
+Need better handling of hidden menu links..
+We only pick up visible links at the moment.  
+Dynamic menus are problematic..
+
+
+
+
+**languages/helpers/transcriber.py
+--filter_params
+tickz test..
+do we get updated graphics..
+ok..
+test on some book..
+
+#EULER/ELEMENTS_OF_ALGEBRA | https://archive.org/stream/elementsofalgebr00eule/elementsofalgebr00eule_djvu.txt
+
+
+
+
+**languages/base.py
+test feedback..
+[64]
+[66]
+[67]
+
+[61,60]
+
+--screenshot
+test if we can pass through to video handler without issue..
+
+@@ is ast.eval working as we expect?  
+
+
+**languages/book.py
+--read_link
+
+@@ how to add more generally filter by book or by topic..
+
+test use of selector..
+OK, selector appears ok.  
+test selection..
+Does it jump to location correctly..
+
+OK, better, but we only show bookmarks for current selected time period.  
+Perhaps this is ok..
+
+
+**extensions/vscode/codetutor/src/book.ts
+>$1 curl -fsSL https://ollama.com/install.sh | sh
+> npm update ollama
+
+> curl -X POST http://localhost:11434/api/embed -H "Content-Type: application/json" -d "{\"model\": \"nomic-embed-text\", \"input\": [\"First sentence to embed.\", \"Second sentence to embed.\"]}"
+
+> curl -X POST http://127.0.0.1:11434/api/embed -H "Content-Type: application/json" -d "{\"model\": \"nomic-embed-text\", \"input\": [\"First sentence to embed.\", \"Second sentence to embed.\"]}"
+
+Yeah pretty annoying that npm ollama library stopped working.  
+Had to switch to http requests..
+
+**mykeys.py
+--takeaction
+$$doact=False
+Need ability to simply generate transcript from midi..
+Then we can generate topic-agnostic midi based on past or context, then generate detailed transcript with parameters from that..
+Different process to generate action sequence vs topic relevant parameters..
+
+Also just generate from transcript, but generating from midi will provide different and possibly more useful results..
+
+
+**generate/generateaudio.py
+$$ENV=genenv
+#https://github.com/archinetai/audio-diffusion-pytorch
+
+> pip install audio-diffusion-pytorch
+
+> python generate/generateaudio.py
+
+!!TypeError: XUNet.forward() got an unexpected keyword argument 'mask'
+==
+inpainter = VInpainter(net.net)
+inpainted = inpainter(
+    source=audio,
+    mask=mask,
+
+$$
+
+**models/stability_audio_open/model.ckpt
+#https://huggingface.co/stabilityai/stable-audio-open-1.0
+
+#https://github.com/teticio/audio-diffusion/blob/main/notebooks/conditional_generation.ipynb
+
+#https://github.com/teticio/audio-diffusion/blob/main/notebooks/train_model.ipynb
+
+
+**/testing/generate/audio
+
+
+> git clone https://github.com/teticio/audio-diffusion.git
+> cd audio-diffusion
+> pip install .
+
+> cp ../../../../music/temp/0/* ../data/testinput
+> python scripts/audio_to_images.py --resolution 64,64 --hop_length 1024 --input_dir ../data/testinput --output_dir ../data/testoutput
+
+
+> pip install torchvision
+
+> pip install tensorboard
+> accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput --hop_length 1024 --output_dir ../models/my-audio-model-64 --train_batch_size 16 --num_epochs 100 --gradient_accumulation_steps 1 --learning_rate 1e-4 --lr_warmup_steps 500
+
+
+> rm ../data/testinput/*
+> cp ../../../../transcripts/hotkeys/*.wav ../data/testinput
+> python scripts/audio_to_images.py --resolution 64,64 --hop_length 1024 --input_dir ../data/testinput --output_dir ../data/testoutput
+> accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput --hop_length 1024 --output_dir ../models/my-audio-model-64 --train_batch_size 16 --num_epochs 100 --gradient_accumulation_steps 1 --learning_rate 1e-4 --lr_warmup_steps 500
+
+
+**generate/generateaudio.py
+
+> python generate/generateaudio.py
+@@ Can we mimic voices with something this simple?  
+15 min * 100 epoch = 1 day
+with CPU
+
+8 sec * 100 epoch = 15 mins
+with GPU
+
+
+>#2 python scripts/audio_to_images.py --resolution 256,256 --hop_length 512 --input_dir ../data/testinput --output_dir ../data/testoutput-256
+>#2 accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput-256 --hop_length 512 --output_dir ../models/my-audio-model-256 --train_batch_size 2  --gradient_accumulation_steps 8 --num_epochs 200 --learning_rate 1e-4 --lr_warmup_steps 500 --scheduler ddim
+
+!!torch.AcceleratorError: CUDA error: out of memory
+==
+>#2 accelerate launch --config_file config/accelerate_local.yaml scripts/train_unet.py --dataset_name ../data/testoutput-256 --hop_length 512 --output_dir ../models/my-audio-model-256 --train_batch_size 1  --gradient_accumulation_steps 16 --num_epochs 200 --learning_rate 1e-4 --lr_warmup_steps 500 --scheduler ddim
+$$

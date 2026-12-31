@@ -19,7 +19,7 @@
       "explorer": [
         {
           "id": "midi-demo.tree",
-          "name": "MIDI", 
+          "name": "MIDI",
           "icon": "./src/midi/piano.png"
         }
       ]
@@ -189,13 +189,11 @@
       {
         "command": "mrrubato.mytutor.link",
         "title": "Handle link command"
-      }, 
+      },
       {
         "command": "mrrubato.mytutor.runAgent",
         "title": "Run Agent"
       }
-
-
     ],
     "keybindings": [
       {
@@ -341,7 +339,7 @@
     "jzz-midi-ws": "^1.0.0",
     "jzz-synth-tiny": "^1.4.2",
     "node-web-audio-api": "^1.0.4",
-    "ollama": "^0.5.18",
+    "ollama": "^0.6.4",
     "standardized-audio-context": "^25.3.77",
     "vectra": "^0.14.0"
   },
