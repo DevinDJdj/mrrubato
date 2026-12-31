@@ -1,0 +1,28 @@
+**web/public/game
+#https://github.com/BabylonJS/SpacePirates
+
+
+@@ how to use a project but not track it in github
+
+~~ squash
+**games/SpacePirates
+
+>#1 git download
+>#1 git subtree add --prefix=games/SpacePirates https://github.com/BabylonJS/SpacePirates.git master --squash
+;>#1 git subtree pull --prefix=games/SpacePirates https://github.com/BabylonJS/SpacePirates.git master --squash
+
+
+#https://t5c.onrender.com/
+@t5c where is the minimap
+~~ add voice interaction?  
+
+
+#https://github.com/colyseus/colyseus
+@@ where to point source 
+;> gcloud run deploy colyseus-server --source . --region us-east1 --allow-unauthenticated --port 8080 --timeout 3600 --session-affinity --concurrency 1000  --min-instances 1  --max-instances 1
+
+Need more time for this..
+Maybe later
+
+Start with SpacePirates..
+

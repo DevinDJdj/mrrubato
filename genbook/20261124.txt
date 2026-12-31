@@ -22,13 +22,41 @@
 **languages/lean/test.lean
 **languages/lean/test.lean
 **LEAN4
-**LEAN4 @@ havent I done more with Lean4
-**LEAN4 @@ havent I done more with Lean4
+@@ havent I done more with Lean4
+@@ havent I done more with Lean4
 **extensions/vscode/codetutor/src/book.ts
 #https://github.com/karpathy/nanoGPT
-**extensions/vscode/codetutor/src/book.ts @@ where did I test nanoGPT
+**extensions/vscode/codetutor/src/book.ts 
+@@ where did I test nanoGPT
 ~~ nanoGPT training
 ~~ anything relating to nanoGPT
 ~~ nanoGPT
 >#1 git subtree add --prefix=generate/nanoGPT https://github.com/karpathy/nanoGPT.git master --squash
 >#1 git subtree add --prefix=generate/nanoGPT https://github.com/karpathy/nanoGPT.git master --squash
+> python -m venv trainenv
+> .\trainenv\Scripts\activate
+> pip install torch numpy transformers datasets tiktoken wandb tqdm
+**generate/nanoGPT
+**generate/nanoGPT
+> python generate/nanoGPT/data/shakespeare_char/prepare.py
+> python generate/nanoGPT/train.py config/train_shakespeare_char.py
+> cd generate/nanoGPT
+> python train.py config/train_shakespeare_char.py
+>#1 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+> python train.py config/train_shakespeare_char.py
+> pip install triton
+> pip install triton-windows
+> python train.py config/train_shakespeare_char.py
+**generate/nanoGPT/train.py
+> python sample.py --out_dir=out-shakespeare-char
+**generate/nanoGPT/train.py
+**generate/nanoGPT/model.py
+~~ self attention is order-agnostic
+**generate/nanoGPT/model.py 
+@@ what does this mean logits, _ = self(idx_cond)
+**generate/nanoGPT/model.py 
+@@ explain this syntax idx[:, -self.config.block_size:]
+> python sample.py --start=Thy --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=100 --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=300 --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=300 --num_samples=2 --out_dir=out-shakespeare-char

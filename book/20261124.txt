@@ -17,7 +17,79 @@ Possibly only use existing words in certain scenarios.
 
 @@ where did I test nanoGPT
 
-~~ nanoGPT
+**nanoGPT
 $$20230323
 
 > git subtree add --prefix=generate/nanoGPT https://github.com/karpathy/nanoGPT.git master --squash
+
+genbook, need to generate after delay in case of commands like this..
+
+;> pip install virtualenv
+> python -m venv trainenv
+> .\trainenv\Scripts\activate
+> .\trainenv\Scripts\deactivate
+
+$$VENV=trainenv
+
+> pip install torch numpy transformers datasets tiktoken wandb tqdm
+
+**generate/nanoGPT
+
+> python generate/nanoGPT/data/shakespeare_char/prepare.py
+
+**generate/nanoGPT/train.py
+> cd generate/nanoGPT
+> python train.py config/train_shakespeare_char.py
+
+!!Torch not compiled with CUDA enabled
+==
+$$20260812
+>#1 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+$$
+
+!!TritonMissing: Cannot find a working triton installation. 
+!!More information on installing Triton can be found at: https://github.com/triton-lang/triton
+==
+> pip install triton
+> pip install triton-windows
+$$
+> python train.py config/train_shakespeare_char.py
+> python sample.py --out_dir=out-shakespeare-char
+
+
+**generate/nanoGPT/model.py
+--torch.nn.init.normal_
+Fill the input Tensor with values drawn from the normal distribution
+--nn.ModuleDict
+wte (Word Token Embeddings). nn.Embedding(config.vocab_size, config.n_embd) acts as a lookup table that converts discrete input token IDs into dense vectors of size
+wpe (Word Position Embeddings). nn.Embedding(config.block_size, config.n_embd) creates a learned lookup table for token positions (0 up to block_size - 1), giving the model a sense of word order since self-attention is order-agnostic.
+drop (Dropout). nn.Dropout(config.dropout) randomly zeroes out elements from the combined token and position embeddings during training to prevent overfitting
+h (Hidden Transformer Blocks). nn.ModuleList([Block(config) for _ in range(config.n_layer)]) creates a sequential stack of n_layer identical Transformer blocks, each containing causal self-attention and a multi-layer perceptron (MLP)
+ln_f (Final Layer Normalization). LayerNorm(config.n_embd, bias=config.bias) normalizes the output tensor after it passes through the final Transformer block, stabilizing activations before they are projected back into vocabulary logits.
+
+
+~~ self attention is order-agnostic
+
+@@ what does this mean logits, _ = self(idx_cond)
+
+idx_next = torch.multinomial(probs, num_samples=1)
+
+tiktoken.get_encoding("gpt2")
+
+@@ explain this syntax idx[:, -self.config.block_size:]
+
+generate/nanoGPT/model.py ~~ explain this syntax idx[:, -self.config.block_size:]==:
+
+This line likely contains code for a batch processing step during the generation of text. Let's dissect it:
+idx[:, -self.config.block_size:]: This is a PyTorch tensor indexing operation.
+idx is likely a tensor representing a batch of input tokens.
+[:, ...] is a slice notation in PyTorch that applies to all rows (i.e., all tokens in the batch).
+-self.config.block_size: means "start from the last self.config.block_size elements" in the tensor. self.config.block_size is a configuration parameter within the nanoGPT model, likely defining the maximum sequence length it can handle. So, this slice selects the last block_size tokens from the input sequence.
+
+Take a conditioning sequence of indices idx (LongTensor of shape (b,t)) and complete
+the sequence max_new_tokens times, feeding the predictions back into the model each time.
+Most likely you'll want to make sure to be in model.eval() mode of operation for this.
+
+
+> python sample.py --start=Thy --max_new_tokens=300 --num_samples=2 --out_dir=out-shakespeare-char
+

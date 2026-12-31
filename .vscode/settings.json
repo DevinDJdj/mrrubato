@@ -1,0 +1,10 @@
+{
+    "mrrubato.runinbackground": true,
+    "terminal.integrated.profiles.windows": {
+        "Ubuntu (WSL)": {
+            "path": "C:\\WINDOWS\\System32\\wsl.exe",
+            "args": ["-d", "Ubuntu-24.04"]
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "Ubuntu (WSL)"
+}

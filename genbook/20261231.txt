@@ -1,0 +1,73 @@
+> python generate/nanoGPT/train.py config/train_shakespeare_char.py
+> cd generate/nanoGPT
+> python train.py config/train_shakespeare_char.py
+>#1 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+> python train.py config/train_shakespeare_char.py
+> pip install triton
+> pip install triton-windows
+> python train.py config/train_shakespeare_char.py
+**generate/nanoGPT/train.py
+> python sample.py --out_dir=out-shakespeare-char
+**generate/nanoGPT/train.py
+**generate/nanoGPT/model.py
+~~ self attention is order-agnostic
+**generate/nanoGPT/model.py @@ what does this mean logits, _ = self(idx_cond)
+**generate/nanoGPT/model.py @@ explain this syntax idx[:, -self.config.block_size:]
+> python sample.py --start=Thy --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=100 --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=300 --out_dir=out-shakespeare-char
+> python sample.py --start=Thy --max_new_tokens=300 --num_samples=2 --out_dir=out-shakespeare-char
+**web/public/game
+@@ how to use a project but not track it in github
+==
+Okay, let's break down this snippet and provide a helpful answer based on the context.
+
+**Understanding the Snippet**
+
+This appears to be a collection of notes and references related to a project, likely a game development effort. Here's what we can glean:
+
+* [**Date] `20261231` – This is likely a target completion date or a significant milestone date for the project.
+* **Project Directory:** `c:/devinpiano/testing/mrroboto/book/` –  This is the root directory where the project’s files are stored. “Mr. Roboto” suggests a potential theme or character in the game.
+* **File References:** The snippet lists several `.txt` files within that directory:
+    * `20240929.txt`:  An older file, possibly a previous version or draft.
+    * `20261231.txt`:  The most recent file, likely containing the current version of the project's documentation or specifications.
+* **Web/Game Resources:**  The snippet references `web/public/game` and specifically points to a GitHub repository for a "SpacePirates" project: `https://github.com/BabylonJS/SpacePirates`. This suggests that the developers are looking for inspiration or potentially using BabylonJS (a JavaScript framework for 3D graphics) for their game.
+* [**Question/Instruction] `how to use a project but not track it in github==` –  This is the core of the query.  The user is asking about how to utilize a project's assets or code without committing it to a public GitHub repository. 
+
+**Answer to the Query: How to Use a Project Without Tracking It on GitHub**
+
+Here’s a breakdown of ways to use a project's resources without committing them to GitHub, categorized by approach:
+
+1. **Local Copying and Modification:** This is the most common and straightforward method.
+   * **Download the Project:**  Get the entire project directory (e.g., `c:/devinpiano/testing/mrroboto/book/`) from the original source – it could be a zip file, a shared folder, or a direct download.
+   * **Work Locally:**  Make all your changes and additions directly within this local copy. You have full control.
+   * **Don't Commit:** Crucially, *never* add this local copy to your GitHub repository. This keeps the project's source clean and prevents accidental commits.
+
+2. **Selective Copying (for Specific Assets):**
+   * If you only need a small part of the project (e.g., a single image, a short code snippet, or a specific document), download just those files.
+   *  Again, don't add these individual files to GitHub.
+
+3. **Using the Project as Inspiration (Without Copying):**
+   * **Study the Code:**  Examine the project’s code to learn techniques, algorithms, or architectural patterns.  Don’t copy the code directly, but use it as a reference.
+   * **Research the Frameworks:**  If the project uses a specific framework (like BabylonJS), study the framework’s documentation and examples.
+
+4. **Temporary Git Branch (For Experimentation - Then Delete):**
+    *  If you *really* want to try something out and feel the need to have a version control system, you *could* create a temporary Git branch *locally*.  This is generally discouraged if you're just trying to understand a project.  Make your changes, but immediately after, delete the branch and the local repository. Don’t push this branch to GitHub.
+
+
+**Addressing the `how to use a project but not track it in github==` question directly:**
+
+The core idea is to treat the project as a *reference* rather than a collaborative development effort.  You're borrowing its ideas and techniques, but not contributing back to a shared codebase.
+
+**Important Note:** It's generally good practice to credit the original project’s creators if you use their work as inspiration.
+
+
+Do you want me to elaborate on any of these points, or perhaps discuss specific scenarios (e.g., using a project’s assets in a different game engine)?
+$$
+~~ squash
+> git subtree add --prefix=generate/kg https://github.com/robert-mcdermott/ai-knowledge-graph.git main --squash
+
+
+**games/SpacePirates
+>#1 git subtree add --prefix=games/SpacePirates https://github.com/BabylonJS/SpacePirates.git master --squash
+>#1 git subtree add --prefix=games/SpacePirates https://github.com/BabylonJS/SpacePirates.git master --squash
